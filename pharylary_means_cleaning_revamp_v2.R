@@ -6,6 +6,7 @@
 #   1. Libraries
 #   2. Load the data
 #   3. Clean the data ONCE   <- every relabelling and exclusion happens here; all later sections use this `data`
+#                               (ends with a LaTeX table of the phrases per participant left after cleaning)
 #   4. Select the target segments
 #   5. Consonant targets: means, formant outliers, Delta-F, logs, z-scores, H1res   -> subset_mean
 #   6. Vowel context: the vowels before / after each target, same measures          -> vowel_context_df
@@ -24,6 +25,8 @@ library(lme4)
 library(lmerTest)
 library(stringr)
 library(tidyverse)
+library(knitr)          # for the LaTeX table of phrases per participant (end of section 3)
+library(kableExtra)
 
 # ---------------------------------------------------------------------------
 # 2. DATA LOADING AND PATHS
@@ -217,6 +220,72 @@ table(data$participant)
 
 cat("\n--- Phonetic-tier labels after cleaning (tokens per label) ---\n")
 print(data %>% filter(tier == "phonetic") %>% distinct(token_id, interval) %>% count(interval, sort = TRUE), n = Inf)
+
+# ---------------------------------------------------------------------------
+# PHRASES PER PARTICIPANT AFTER CLEANING: the base count for every analysis
+# ---------------------------------------------------------------------------
+# One row per participant in the file (data_orig, so a participant with nothing left is still listed, with 0): how many different
+# phrases (unique phrase numbers) they have left in `data` as it comes out of section 3 (whitespace, label swaps, length marks,
+# excluded trials, "ignore" comments), out of the total for their group, e.g. 155/157.
+# It counts every target in `data`, not only the ones analysed below. The groups are the sets of participants who were asked for the
+# same number of phrases. Fill in who is in each group and each group's total. A participant who is in no group shows the count alone.
+participant_groups <- list(
+  group1 = c("Y0409", "Y0395", "Y0388", "Y0401", "Y0396", "SD0001"),
+  group2 = c("SD0003", "SD0005", "SD0006", "SD0007", "SD0008", "SD0009", "SD0010", "SD0011", "SD0012", "SD0013", "SD0014", "SD0015"),
+  group3 = c("SD0016", "SD0017", "SD0018", "SD0023", "SD0024", "SD0025", "SD0026", "SD0027", "SD0028", "SD0029", "SD0030", "SD0031",
+             "SD0033", "SD0034", "SD0035", "SD0036", "SD0037", "SD0038", "SD0039")
+)
+group_totals <- c(group1 = 157, group2 = 162, group3 = 172)      # the total number of phrases of each group
+
+in_groups <- unlist(participant_groups)
+if (anyDuplicated(in_groups) > 0) stop("in more than one group: ", paste(unique(in_groups[duplicated(in_groups)]), collapse = ", "))
+
+phrase_counts <- tibble(participant = sort(unique(data_orig$participant))) %>%
+  left_join(data %>% group_by(participant) %>% summarise(phrases = n_distinct(phrase), .groups = "drop"), by = "participant") %>%
+  mutate(phrases = coalesce(phrases, 0L)) %>%                                  # nothing left in `data` = 0 phrases
+  left_join(tibble(group = names(participant_groups), participant = unname(participant_groups)) %>% unnest(participant),
+            by = "participant") %>%
+  mutate(total = unname(group_totals[group]),
+         Phrases = if_else(is.na(total), as.character(phrases), paste0(phrases, "/", total)))
+
+# checks on the groups
+cat("\n--- Phrases per participant (cleaned data) ---\n")
+cat("Participants:", nrow(phrase_counts), "\n")
+none_left <- phrase_counts$participant[phrase_counts$phrases == 0]
+if (length(none_left) > 0) cat("No phrases left after cleaning (listed with 0):", paste(none_left, collapse = ", "), "\n")
+unassigned <- phrase_counts$participant[is.na(phrase_counts$group)]
+if (length(unassigned) > 0) cat("Not in any group (shown without a total):", paste(unassigned, collapse = ", "), "\n")
+not_in_data <- setdiff(in_groups, phrase_counts$participant)
+if (length(not_in_data) > 0) cat("Listed in participant_groups but not in the file (check the ids):", paste(not_in_data, collapse = ", "), "\n")
+no_total <- unique(phrase_counts$group[!is.na(phrase_counts$group) & is.na(phrase_counts$total)])
+if (length(no_total) > 0) cat("Groups with no total in group_totals:", paste(no_total, collapse = ", "), "\n")
+too_many <- phrase_counts %>% filter(!is.na(total), phrases > total)
+if (nrow(too_many) > 0) {
+  cat("More phrases than their group total (check the group):\n")
+  print(select(too_many, participant, group, phrases, total))
+}
+print(select(phrase_counts, participant, group, Phrases), n = Inf)
+
+# the LaTeX table: Participant | Phrases pairs side by side (n_blocks of them), filled down each block in alphabetical order,
+# so that it fits on one page
+n_blocks <- 3
+phrase_table_path <- file.path(base_path, 'alldata/dissertation/1A/tables/phrases_per_participant_table.tex')
+dir.create(dirname(phrase_table_path), recursive = TRUE, showWarnings = FALSE)
+
+sorted_counts <- arrange(phrase_counts, participant)
+rows_per_block <- ceiling(nrow(sorted_counts) / n_blocks)
+padding <- rep("", rows_per_block * n_blocks - nrow(sorted_counts))              # blank cells in the last block
+participant_matrix <- matrix(c(sorted_counts$participant, padding), nrow = rows_per_block)    # one column per block, filled down
+phrases_matrix     <- matrix(c(sorted_counts$Phrases, padding),     nrow = rows_per_block)
+# interleave the columns: Participant 1, Phrases 1, Participant 2, Phrases 2, ...
+phrase_matrix <- cbind(participant_matrix, phrases_matrix)[, c(rbind(seq_len(n_blocks), n_blocks + seq_len(n_blocks)))]
+
+phrase_table_latex <- kable(phrase_matrix, format = "latex", booktabs = TRUE, linesep = "",
+                            col.names = rep(c("Participant", "Target Words"), n_blocks), align = rep(c("l", "c"), n_blocks),
+                            caption = "Number of target words per participant after initial data transformation. Increases in total target words reflect additional target words added for later groups of participants as the experiment progressed and the carrier phrase was updated. Refer to Experiment 1: Stimuli for details.", label = "phrases_per_participant") %>%
+  kable_styling(latex_options = "hold_position", font_size = 9)
+cat(phrase_table_latex, file = phrase_table_path)
+# phrase_table_latex          # type the name to print the LaTeX code
 
 # ---------------------------------------------------------------------------
 # 4. SELECT THE TARGET SEGMENTS
@@ -1123,6 +1192,21 @@ write.csv(vowel_groups,
           file.path(base_path, 'alldata/dissertation/vs/output_preproc/pharylary_vowel_group_counts.csv'),
           row.names = FALSE)
 
+# Trials per vowel: the vowel half of the table of trials per target segment (the table itself is built in section 8).
+# A trial = one participant x phrase. Counted from the rows as they are saved below, i.e. after every transformation above.
+# The outlier columns only FLAG rows (they stay in the CSV, and the models drop flagged rows feature by feature), so by default every
+# trial in the saved data is counted. TRUE leaves out trials flagged as an outlier in ANY feature (the formants or any z-score).
+exclude_flagged_trials <- FALSE
+vowel_rows <- NULL      # the vowel labels to list, in this order (e.g. c("a", "i", "u")); NULL = every label in vowel_context_df, most trials first
+
+vowel_trials <- ungroup(vowel_context_df)
+if (exclude_flagged_trials) vowel_trials <- filter(vowel_trials, !if_any(ends_with("_outlier"), ~ .x %in% "outlier"))
+vowel_trial_counts <- vowel_trials %>%
+  group_by(segment = interval) %>%
+  summarise(trials = n_distinct(paste(participant, phrase)), .groups = "drop") %>%
+  arrange(desc(trials))
+if (!is.null(vowel_rows)) vowel_trial_counts <- tibble(segment = vowel_rows) %>% left_join(vowel_trial_counts, by = "segment")
+
 # Write results to CSV
 vowel_output_path <- file.path(base_path, 'alldata/dissertation/vs/output_preproc/pharylary_vowel_context_subset_mean.csv')
 write.csv(vowel_context_df, vowel_output_path, row.names = FALSE)
@@ -1159,6 +1243,33 @@ subset_mean_fric <- subset_fric_data %>%
 # ---------------------------------------------------------------------------
 # 8. OUTPUT
 # ---------------------------------------------------------------------------
+
+# Trials per target segment, consonants and vowels in one table. A trial = one participant x phrase, counted from subset_mean as it is
+# saved below (after every transformation above), with the same exclude_flagged_trials setting as the vowels (section 6).
+consonant_trials <- ungroup(subset_mean)
+if (exclude_flagged_trials) consonant_trials <- filter(consonant_trials, !if_any(ends_with("_outlier"), ~ .x %in% "outlier"))
+consonant_trial_counts <- consonant_trials %>%
+  group_by(segment = interval) %>%
+  summarise(trials = n_distinct(paste(participant, phrase)), .groups = "drop")
+
+trial_counts <- bind_rows(
+  tibble(group = "Consonants", segment = consonant_targets) %>% left_join(consonant_trial_counts, by = "segment"),
+  mutate(vowel_trial_counts, group = "Vowels")) %>%
+  mutate(trials = coalesce(trials, 0L))                    # a listed segment with no trials shows 0
+cat("\n--- Trials per target segment (across participants) ---\n")
+print(trial_counts, n = Inf)
+
+trial_table_path <- file.path(base_path, 'alldata/dissertation/1A/tables/trials_per_segment_table.tex')
+dir.create(dirname(trial_table_path), recursive = TRUE, showWarnings = FALSE)
+group_sizes <- table(factor(trial_counts$group, levels = unique(trial_counts$group)))
+trial_table_latex <- trial_counts %>%
+  select(Segment = segment, Trials = trials) %>%
+  kable(format = "latex", booktabs = TRUE, align = "lr", linesep = "",
+        caption = "Number of trials per target segment across participants.", label = "trials_per_segment") %>%
+  kable_styling(latex_options = "hold_position", font_size = 9) %>%
+  pack_rows(index = setNames(as.integer(group_sizes), names(group_sizes)))
+cat(trial_table_latex, file = trial_table_path)
+# trial_table_latex          # type the name to print the LaTeX code
 
 # Write results to CSV
 output_path <- file.path(base_path, 'alldata/dissertation/vs/output_preproc/pharylary_subset_mean_truncated.csv')
