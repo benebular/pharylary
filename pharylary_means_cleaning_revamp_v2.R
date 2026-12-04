@@ -169,13 +169,6 @@ print(head(arrange(leftover_labels, desc(n)), 40))
 
 exclude_trials <- tribble(
   ~participant, ~phrase, ~reason,
-  # "SD0030",     72,      "interval m, Segment ʔ",
-  # "Y0401",      122,     "interval b, Segment h",
-  # "SD0009",     65,      "interval m, Segment ʔ",
-  # "SD0030",     90,      "interval m, Segment ʔ",
-  # "SD0030",     91,      "interval m, Segment ʕ",
-  # "SD0030",     114,     "interval m, Segment h",
-  # "SD0030",     130,     "interval m, Segment t",
   "SD0013",     130,     "interval ???, Segment t",
   "SD0018",     74,      "weird doubled character aːʔ",
   

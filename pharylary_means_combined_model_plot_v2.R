@@ -15,8 +15,7 @@ library(gridExtra)
 library(grid)
 library(knitr)
 library(kableExtra)
-emm_options(pbkrtest.limit = 20000, lmerTest.limit = 20000)
-
+emm_options(pbkrtest.limit = 40000, lmerTest.limit = 40000)
 # paths: whichever volume is available
 sync_paths <- c('/Volumes/circe',
                 '/Volumes/cassandra')
