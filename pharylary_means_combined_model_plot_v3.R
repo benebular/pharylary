@@ -4,14 +4,60 @@
 #   1. Setup                 libraries, paths, font, the memory switch (free_memory), and the settings both analyses share
 #   2. Data                  the consonant data are loaded and prepared (prepare_units); the vowel files are loaded in PART C
 #   PART A: CONSONANTS       3. models   4. tidy table and model formulas   5. distribution plots (half violins)
-#   PART B: COMPARISONS      6. functions that write the LaTeX tables and the heat maps of all pairwise comparisons (used for every group)
-#                            7. the consonant tables and heat maps
+#   PART B: COMPARISONS      6. functions that write the LaTeX tables, heat maps and forest plots of all pairwise comparisons (used for every group)
+#                            7. the consonant tables, heat maps and forest plots
 #   PART C: VOWELS           8. settings   9. functions (data, models, figures)   10. the loop that runs every vowel version
 #                            A vowel version is one vowel data file: "full" (the mean of the whole preceding / following vowel) and
 #                            "thirds" (the last third of the preceding vowel, the first third of the following one). Both go through
 #                            exactly the same code. Each version gets models for the vowels before the target, after the target, and
 #                            both together ("pooled"), for the other targets (ħ ʕ h ʔ w j) and for the -ized pairs (s/sˤ, t/tˤ, d/dˤ).
-#   Output names: full-vowel files keep the plain name, the thirds files end in _thirds (e.g. F1_preceding.pdf, F1_preceding_thirds.pdf).
+#   11. box_and_forest       (at the end) every feature's distribution plot (left) next to its forest plot (right), for the consonants, the vowels next
+#                            to the other targets and the vowels next to the -ized targets; built from the plots made above, nothing is refitted
+#
+#   ---- OUTPUTS: every file this script writes -------------------------------------------------------------------------------------
+#   Folders: figures (.pdf) -> <base_path>/1A/figs     LaTeX tables (.tex) -> <base_path>/1A/tables
+#            the six consonant .tif plots -> the working directory (getwd()), not fig_dir
+#   <pos> = preceding, following or pooled (preceding and following vowels together).  <feat> = F1, F2, H1res, CPP, soe (f0 is in the
+#   distribution figures only).  <set> = formants (F1 and F2 side by side) or other (H1res, CPP and SoE side by side).
+#   Every VOWEL file is written twice: once for the whole vowel (the name as written below) and once for the vowel thirds (_thirds added
+#   just before the ending: F1_preceding_thirds.pdf, other_vowel_pairs_formants_thirds_table.tex). The consonants are written once.
+#   "Means" below = the token values the model used (flagged outliers removed): z-scored for the consonants, normalized F1 / F2 and
+#   log CPP / SoE for the vowels.
+#
+#   CONSONANTS (ħ ʕ h ʔ j/w)
+#     resH1.tif CPP.tif soe.tif F1.tif F2.tif f0.tif          one half violin + box plot per feature, a bar per consonant (working directory)
+#     resH1_CPP_soe_grid.pdf                                  the Residual H1*, CPP and SoE plots side by side, with the consonant legend
+#     F1_F2_grid.pdf                                          the F1 and F2 plots side by side, with the consonant legend
+#     consonant_heatmap_<set>.pdf                             heat map of every pairwise comparison (direction + significance)
+#     consonant_forest_<set>.pdf                              forest plot of every pairwise comparison (estimate and 95% Tukey interval)
+#     consonant_box_and_forest_<feat>.pdf                     1) distribution plot and 2) forest plot of one feature, side by side
+#     consonant_model_formulas_table.tex                      the model formulas and which consonants each model leaves out
+#     consonant_pairs_<set>_table.tex                         table of every pairwise comparison (estimate, SE, df, t, p)
+#
+#   VOWELS NEXT TO THE OTHER TARGETS (ħ ʕ h ʔ w j; vowel /a/ shown), one set of files for each <pos>
+#     other_<feat>_<pos>.pdf  and  other_f0_<pos>.pdf         half violin + box plot of one feature, a bar per target
+#     other_F1_F2_grid_<pos>.pdf                              the F1 and F2 plots side by side
+#     other_resH1_CPP_soe_grid_<pos>.pdf                      the Residual H1*, CPP and SoE plots side by side
+#     other_vowel_<pos>_heatmap_<set>.pdf                     heat map of every pairwise comparison
+#     other_vowel_<pos>_forest_<set>.pdf                      forest plot of every pairwise comparison
+#     other_vowel_<pos>_box_and_forest_<feat>.pdf             1) distribution plot and 2) forest plot of one feature, side by side
+#     other_vowel_pairs_<set>_table.tex                       comparisons for preceding AND following vowels, in one table
+#     other_vowel_pooled_pairs_<set>_table.tex                comparisons for the pooled vowels
+#
+#   VOWELS NEXT TO THE -IZED TARGETS (t / tˤ, d / dˤ, s / sˤ; vowel /a/), one set of files for each <pos>
+#     <feat>_<pos>.pdf  and  f0_<pos>.pdf                     box plots with the tokens, one panel per pair, with the p-value bracket
+#     <feat>_paired_<pos>.pdf  and  f0_paired_<pos>.pdf       one point per participant with a line between the two conditions, and the group mean line
+#     ized_F1_F2_<pos>.pdf                                    (<pos> = preceding or following only) the F1 box plots in the top row and the F2 box plots in the bottom row
+#     ized_vowel_<pos>_heatmap_<set>.pdf                      heat map of the three plain vs pharyngealized comparisons
+#     ized_vowel_<pos>_forest_<set>.pdf                       forest plot of those comparisons
+#     ized_vowel_<pos>_box_and_forest_<feat>.pdf              1) box plot (or paired plot, see box_forest_ized_style) and 2) forest plot, side by side
+#     ized_vowel_pairs_<set>_table.tex                        comparisons for preceding AND following vowels, in one table
+#     ized_vowel_pooled_pairs_<set>_table.tex                 comparisons for the pooled vowels
+#
+#   File counts: 11 consonant figures + 116 per vowel version (232 for full and thirds) = 243 .pdf, plus the 6 .tif, and 19 .tex tables.
+#   (forest_per_feature <- TRUE writes <unit>_forest_<feat>.pdf instead of _forest_<set>.pdf; box_forest_per_feature <- FALSE writes one
+#   <unit>_box_and_forest[_thirds].pdf per group instead of one per feature.)
+#   In the R session: vowel_runs$full / vowel_runs$thirds hold the model summaries, tests and comparison tables of each vowel version.
 
 ## ---- 1. Setup ----------------------------------------------------------------------------------------------
 library(lmerTest)
@@ -19,6 +65,7 @@ library(emmeans)
 library(tidyverse)     # dplyr, ggplot2, stringr, purrr, tidyr, tibble
 library(gghalves)
 library(gridExtra)
+library(patchwork)      # arranges the box_and_forest figures (section 11)
 library(grid)
 library(knitr)
 library(kableExtra)
@@ -33,6 +80,14 @@ release <- function(...) {           # release(a, b) deletes a and b from the pl
   objs <- vapply(as.list(substitute(list(...)))[-1], deparse, character(1))
   rm(list = intersect(objs, ls(envir = parent.frame())), envir = parent.frame())
   invisible(gc())
+}
+# box_and_forest switch (section 11). TRUE = every distribution plot and every forest plot is also kept as it is made, and section 11
+# arranges them side by side at the end. The kept plots are released after section 11 when free_memory is TRUE.
+make_box_and_forest <- TRUE
+bf_store <- list(left = list(), left_paired = list(), forest = list())
+bf_keep <- function(kind, unit, version, feature, p) {         # unit = the name of a heat-map unit (consonant, other_vowel_preceding ...)
+  if (make_box_and_forest) bf_store[[kind]][[paste(unit, version, feature, sep = "|")]] <<- p
+  invisible(NULL)
 }
 # what free_memory = TRUE leaves in vowel_runs[[version]]: the tidy comparison tables, the model summaries and anova tables, and the
 # counts. What it removes: $model, $emmeans and $data of every model (set free_memory <- FALSE to keep them).
@@ -314,6 +369,7 @@ for (i in seq_len(nrow(plot_specs))) {
     compression = "lzw" # Keeps file size manageable without losing quality
   )
   consonant_plots[[spec$name]] <- p
+  bf_keep("left", "consonant", "full", spec$name, p)
 }
 
 grid.arrange(
@@ -491,13 +547,15 @@ heat_tile_border   <- "grey80"                                                  
 # heat_colors_higher <- c("*" = "#e1bee7", "**" = "#ab47bc", "***" = "#6a1b9a"); heat_colors_lower  <- c("*" = "#ffe0b2", "**" = "#ffa726", "***" = "#e65100")   # purple / orange
 show_heatmaps <- TRUE                                                              # TRUE = each heat map is also drawn in the plot window
 
-heat_levels <- c("higher ***", "higher **", "higher *", "n.s.", "lower *", "lower **", "lower ***")      # legend order, top to bottom
+heat_levels <- c("higher ***", "higher **", "higher *", "n.s.", "lower *", "lower **", "lower ***")      # top to bottom of the colour bar
 heat_fill <- c(setNames(heat_colors_higher[c("***", "**", "*")], paste("higher", c("***", "**", "*"))),
                "n.s." = heat_color_ns,
                setNames(heat_colors_lower[c("*", "**", "***")], paste("lower", c("*", "**", "***"))))
-heat_labels <- c("higher ***" = "column > row, p < .001", "higher **" = "column > row, p < .01", "higher *" = "column > row, p < .05",
-                 "n.s." = "n.s.",
-                 "lower *" = "column < row, p < .05", "lower **" = "column < row, p < .01", "lower ***" = "column < row, p < .001")
+heat_values <- setNames(3:-3, heat_levels)                                         # the position of each level on the colour bar: 3 (higher ***) ... 0 (n.s.) ... -3 (lower ***)
+heat_legend_title <- "Significance"                                                # title of the colour bar
+heat_labels <- c("higher ***" = "p < .001", "higher **" = "p < .01", "higher *" = "p < .05",      # the text beside each of the seven colours
+                 "n.s." = "n.s.",                                                  # (the caption tells which end means "column higher")
+                 "lower *" = "p < .05", "lower **" = "p < .01", "lower ***" = "p < .001")
 # colour of the writing on each tile: white on dark, black on light (worked out from the fill colours)
 heat_text <- if_else(colSums(col2rgb(heat_fill) * c(0.299, 0.587, 0.114)) / 255 < 0.55, "white", "black")
 names(heat_text) <- names(heat_fill)
@@ -542,16 +600,20 @@ write_heatmaps <- function(pairs_df, units, orders, version = "full") {
         mutate(outcome = factor(outcome, levels = outcomes),
                col = factor(a, levels = heatmap_order),
                row = factor(b, levels = rev(heatmap_order)),
+               level_value = unname(heat_values[as.character(level)]),
                text_colour = unname(heat_text[as.character(level)]))
       if (nrow(heat_data) == 0) next
       
-      p <- ggplot(heat_data, aes(x = col, y = row, fill = level)) +
+      # The fill is the level's position on the colour bar (-3 ... 3) with fixed limits, so the bar always shows the whole range of seven
+      # colours, whichever of them occur in the figure; the tiles take exactly the colours of heat_fill.
+      p <- ggplot(heat_data, aes(x = col, y = row, fill = level_value)) +
         geom_tile(colour = heat_tile_border, linewidth = 1) +
         geom_text(aes(label = stars, colour = text_colour), size = 6, family = plot_font) +
         scale_colour_identity() +
-        scale_fill_manual(values = heat_fill, labels = heat_labels, breaks = heat_levels,
-                          name = "Direction and\nTukey-adjusted p", drop = FALSE) +
-        guides(fill = guide_legend(override.aes = list(colour = "grey60"))) +
+        scale_fill_gradientn(colours = unname(heat_fill[rev(heat_levels)]),           # lower *** (-3) ... n.s. (0) ... higher *** (3)
+                             values = scales::rescale(-3:3), limits = c(-3, 3), breaks = -3:3,
+                             labels = unname(heat_labels[rev(heat_levels)]),
+                             name = heat_legend_title, guide = guide_colourbar()) +
         facet_wrap(~ outcome, scales = "free", nrow = 1, labeller = labeller(outcome = outcome_labels)) +
         labs(x = NULL, y = NULL, title = if (is.na(unit$position)) NULL else pos_labels[[unit$position]]) +
         theme_minimal(base_size = 16, base_family = plot_font) +
@@ -560,15 +622,158 @@ write_heatmaps <- function(pairs_df, units, orders, version = "full") {
               strip.text = element_text(size = 18, face = "bold"),
               axis.text = element_text(size = 16),
               legend.title = element_text(size = 16),
-              legend.text = element_text(size = 14))
+              legend.text = element_text(size = 14),
+              legend.key.height = unit(1.1, "cm"),                                  # the colour bar is 5 keys tall
+              legend.key.width = unit(0.9, "cm"))
       
       ggsave(filename = file.path(fig_dir, paste0(figure_name, ".pdf")), plot = p,
-             width = 4 * length(outcomes) + 3.5,                                    # 4 inches per plot, plus room for the (wider) legend
+             width = 4 * length(outcomes) + 3,                                      # 4 inches per plot, plus room for the legend
              height = 5.5, device = cairo_pdf)
       if (show_heatmaps) print(p)
       if (!free_memory) kept[[figure_name]] <- p
     }
   }
+  kept
+}
+
+## the forest plots ----------------------------------------------------------------------------------------------------
+# One row per pairwise comparison: the estimated difference with its 95% interval, sorted by the size of the difference (lowest at the
+# bottom). A filled dot and a solid bar = significant (Tukey-adjusted p < .05, as in the tables and heat maps); an open dot and a faded bar =
+# not significant. The interval is Tukey-adjusted too (the same adjustment as the p-values), so a bar that crosses the dashed zero line is
+# not significant. Each pair is written "earlier - later" in the heat-map order of its group, so the sign matches the heat maps.
+forest_colors <- c("Not Significant" = "#d01c8b", "Significant" = "#4dac26")          # colours of the dot and the bar
+forest_shapes <- c("Not Significant" = 1, "Significant" = 16)                          # 16 = filled dot, 1 = open dot
+forest_faded_alpha <- 0.4                                                              # opacity of the not significant bars and dots (1 = fully opaque)
+forest_legend_title <- "p < .05"
+# The line of text above each panel (under the feature name) and the axis label: every row is "A − B", A being the segment written first
+# in the row label. Left of the dashed line B is higher, right of it A is higher.
+forest_first_label  <- "A"                    # what the first segment of a pair is called in the header
+forest_second_label <- "B"
+forest_arrow        <- "↑"               # the arrow after A and B (an up arrow)
+forest_header_size  <- 6.5                    # size of the header text
+forest_x_label <- paste0("Estimated Difference (", forest_first_label, " − ", forest_second_label, ")")
+forest_point_size <- 6
+forest_per_feature <- FALSE                  # FALSE = the features of feature_sets side by side in one figure (like the heat maps);
+# TRUE = one figure for each feature
+show_forests <- TRUE                         # TRUE = each forest plot is also drawn in the plot window
+forest_group_titles <- c(consonant   = "Consonants",
+                         other_vowel = "Vowels Next to the Other Targets (ħ ʕ h ʔ w j)",
+                         ized_vowel  = "Vowels Next to Plain and Pharyngealized Targets")
+
+# the drawing of one forest figure (the features in plot_data side by side). title = NULL leaves the title out.
+forest_plot <- function(plot_data, header_data, title = NULL) {
+  ggplot(plot_data, aes(x = estimate, y = y)) +
+    geom_vline(xintercept = 0, linetype = "dashed", color = "gray50") +
+    geom_errorbar(aes(xmin = low, xmax = high, color = sig, alpha = sig), orientation = "y", width = 0.5, linewidth = 0.9) +
+    geom_point(aes(color = sig, shape = sig, alpha = sig), size = forest_point_size, stroke = 1.4) +
+    scale_color_manual(values = forest_colors, name = forest_legend_title, drop = FALSE) +
+    scale_shape_manual(values = forest_shapes, name = forest_legend_title, drop = FALSE) +
+    scale_alpha_manual(values = c("Significant" = 1, "Not Significant" = forest_faded_alpha), name = forest_legend_title, drop = FALSE) +
+    # header line: "A - B" above the row labels, "B ↑" left of the zero line, "A ↑" right of it
+    geom_blank(data = header_data, aes(x = x_low), inherit.aes = FALSE) +
+    geom_blank(data = header_data, aes(x = x_high), inherit.aes = FALSE) +
+    geom_text(data = header_data, aes(x = -Inf, y = n + 1, label = paste(forest_first_label, "−", forest_second_label)),
+              hjust = 1.08, size = forest_header_size, fontface = "bold", family = plot_font, inherit.aes = FALSE) +
+    geom_text(data = header_data, aes(x = -gap, y = n + 1, label = paste(forest_second_label, forest_arrow)),
+              hjust = 1, size = forest_header_size, family = plot_font, inherit.aes = FALSE) +
+    geom_text(data = header_data, aes(x = gap, y = n + 1, label = paste(forest_first_label, forest_arrow)),
+              hjust = 0, size = forest_header_size, family = plot_font, inherit.aes = FALSE) +
+    scale_y_discrete(labels = function(x) sub("^.*\\|", "", x), expand = expansion(add = c(0.6, 1.6))) +
+    scale_x_continuous(n.breaks = 4) +
+    coord_cartesian(clip = "off") +                                              # lets "A - B" sit outside the panel, above the row labels
+    facet_wrap(~ outcome, scales = "free", nrow = 1, labeller = labeller(outcome = outcome_labels)) +
+    labs(title = title, x = forest_x_label, y = NULL) +
+    theme_minimal(base_family = plot_font) +
+    theme(panel.grid.minor = element_blank(),
+          legend.position = "bottom",
+          legend.title = element_text(size = 18),
+          legend.text  = element_text(size = 18),
+          legend.key.width = unit(2.5, "cm"),
+          legend.key.size  = unit(1.5, "cm"),
+          strip.text   = element_text(size = 20, face = "bold"),
+          axis.title.x = element_text(size = 20, margin = margin(t = 20)),
+          axis.text.x  = element_text(size = 18),
+          axis.text.y  = element_text(size = 20),
+          plot.title   = element_text(size = 22, face = "bold", hjust = 0.5)) +
+    guides(color = guide_legend(override.aes = list(size = forest_point_size, linewidth = 1.2)))      # the colour, shape and opacity keys are one merged legend
+}
+
+write_forests <- function(pairs_df, units, orders, version = "full") {
+  suffix <- version_suffix[[version]]
+  pos_labels <- position_labels_by_version[[version]]
+  forest_sets <- if (forest_per_feature) setNames(as.list(table_outcomes), table_outcomes) else feature_sets
+  kept <- list()
+  n_checked <- 0; n_disagree <- 0
+  
+  for (k in seq_len(nrow(units))) {
+    unit <- units[k, ]
+    forest_order <- orders[[unit$group]]
+    
+    # the pairs of this unit, written "earlier - later" in forest_order (the estimate changes sign when a pair is swapped), with the
+    # Tukey-adjusted interval: the multiplier depends on the number of segments compared in that model (k)
+    pair_summary <- pairs_df %>%
+      filter(group == unit$group, position %in% unit$position) %>%
+      mutate(contrast = str_remove_all(contrast, "[()]")) %>%
+      separate(contrast, into = c("first", "second"), sep = " - ") %>%
+      mutate(flip = match(first, forest_order) > match(second, forest_order),
+             a = if_else(flip, second, first),
+             b = if_else(flip, first, second),
+             estimate = if_else(flip, -estimate, estimate)) %>%
+      group_by(outcome, set) %>%
+      mutate(n_segments = n_distinct(c(a, b)),
+             crit = qtukey(0.95, n_segments, df) / sqrt(2),
+             low = estimate - crit * SE,
+             high = estimate + crit * SE) %>%
+      ungroup() %>%
+      mutate(sig = factor(if_else(coalesce(p.value < .05, FALSE), "Significant", "Not Significant"),
+                          levels = c("Significant", "Not Significant")),         # Significant first in the legend
+             contrast_label = paste(a, "−", b))
+    
+    n_checked <- n_checked + nrow(pair_summary)
+    n_disagree <- n_disagree + sum((pair_summary$low > 0 | pair_summary$high < 0) != (pair_summary$sig == "Significant"), na.rm = TRUE)
+    
+    for (set_label in names(forest_sets)) {
+      outcomes <- forest_sets[[set_label]]
+      figure_name <- paste0(unit$name, "_forest_", set_label, suffix)
+      
+      # rows sorted by the estimate within each feature (y is "feature|contrast" so that every panel has its own order)
+      plot_data <- pair_summary %>%
+        filter(outcome %in% outcomes) %>%
+        mutate(outcome = factor(outcome, levels = outcomes)) %>%
+        arrange(outcome, estimate) %>%
+        mutate(y = factor(paste(outcome, contrast_label, sep = "|"), levels = unique(paste(outcome, contrast_label, sep = "|"))))
+      if (nrow(plot_data) == 0) next
+      n_rows <- max(count(plot_data, outcome)$n)
+      
+      # the header line of each panel: sits one row above the top row. The invisible points keep room on both sides of the dashed zero
+      # line (at least 18% of the data range), so "B ↑" and "A ↑" always fit beside it.
+      header_data <- plot_data %>%
+        group_by(outcome) %>%
+        summarise(n = n_distinct(y),
+                  span = max(high, 0) - min(low, 0),
+                  x_low = min(min(low), -0.18 * span),
+                  x_high = max(max(high), 0.18 * span),
+                  gap = 0.03 * (x_high - x_low), .groups = "drop")      # the distance of "B ↑" and "A ↑" from the zero line
+      
+      title <- paste0("Pairwise Contrasts: ", forest_group_titles[[unit$group]],
+                      if (is.na(unit$position)) "" else paste0(" (", pos_labels[[unit$position]], ")"))
+      
+      p <- forest_plot(plot_data, header_data, title)
+      
+      ggsave(filename = file.path(fig_dir, paste0(figure_name, ".pdf")), plot = p,
+             width = 7 * length(outcomes) + 1, height = 3.5 + 0.45 * (n_rows + 2),    # 7 inches per feature; 0.45 inch per row, plus two rows for the header
+             device = cairo_pdf)
+      if (show_forests) print(p)
+      if (!free_memory) kept[[figure_name]] <- p
+      if (make_box_and_forest) {                                  # one forest per feature, for the box_and_forest figures (section 11)
+        for (f in outcomes) {
+          bf_keep("forest", unit$name, version, f,
+                  forest_plot(filter(plot_data, outcome == f), filter(header_data, outcome == f), title = NULL))
+        }
+      }
+    }
+  }
+  cat("Forest plots: intervals that disagree with the p-value:", n_disagree, "of", n_checked, "comparisons\n")
   kept
 }
 
@@ -580,6 +785,8 @@ consonant_pairs_long <- consonant_all_pairs %>%
 consonant_latex <- write_pair_tables(consonant_pairs_long, table_units["consonant"])
 heatmaps <- write_heatmaps(consonant_pairs_long, filter(heatmap_units, group == "consonant"),
                            orders = list(consonant = interval_orders$f0))        # the consonant order of the plots in section 5
+forests <- write_forests(consonant_pairs_long, filter(heatmap_units, group == "consonant"),
+                         orders = list(consonant = interval_orders$f0))
 
 ## ======================================================================================================
 ## PART C: VOWELS (full vowels and vowel thirds)
@@ -811,8 +1018,8 @@ bracket_layers <- function(ann_df) {
        geom_segment(data = ann_df, aes(x = 2, xend = 2, y = y, yend = y - tick), inherit.aes = FALSE),
        geom_text(data = ann_df, aes(x = 1.5, y = y, label = label), vjust = -0.5, size = 6, inherit.aes = FALSE))
 }
-ized_theme <- function() {
-  list(facet_grid(. ~ set, scales = "free_x", labeller = labeller(set = panel_titles)),
+ized_theme <- function(facet = facet_grid(. ~ set, scales = "free_x", labeller = labeller(set = panel_titles))) {
+  list(facet,
        scale_fill_manual(values = segment_colors, guide = "none"),
        scale_x_discrete(labels = function(x) paste0("/", x, "/")),
        scale_y_continuous(expand = expansion(mult = c(0.03, 0.12))),
@@ -848,6 +1055,20 @@ plot_ized_paired <- function(fig, ann_df, feature, subtitle) {
     labs(x = NULL, y = paste("Participant mean:", y_labels[[feature]]), title = feature_titles[[feature]], subtitle = subtitle)
 }
 
+# F1 and F2 box plots in one figure: one row per feature (F1 on top, F2 below), one column per pair (t, d, s), for ONE position
+ized_f1f2_features  <- c("F1", "F2")                       # the rows, top to bottom
+ized_f1f2_positions <- c("prec", "fol")                    # one figure for each: preceding and following (add "all" for the pooled vowels)
+plot_ized_f1f2 <- function(tokens, ann_df, subtitle) {
+  ggplot(tokens, aes(x = Segment, y = value, fill = Segment)) +
+    geom_boxplot(width = 0.55, outlier.shape = NA, alpha = 0.85) +
+    geom_jitter(width = 0.15, size = 1, alpha = 0.3) +
+    bracket_layers(ann_df) +
+    ized_theme(facet_grid(feature ~ set, scales = "free", switch = "y",              # the feature name (the row) on the left, the pair on top
+                          labeller = labeller(set = panel_titles, feature = y_labels))) +
+    theme(strip.placement = "outside", strip.text.y.left = element_text(angle = 90)) +
+    labs(x = NULL, y = NULL, title = paste(ized_f1f2_features, collapse = " and "), subtitle = subtitle)
+}
+
 # saves the box plot and the paired-line plot of every feature and every position; returns the p-value / label drawn in every panel
 write_ized_figures <- function(ized_results, version) {
   suffix <- version_suffix[[version]]
@@ -867,6 +1088,22 @@ write_ized_figures <- function(ized_results, version) {
       ggsave(filename = file.path(fig_dir, paste0(feature, "_paired_", position_codes[[pos]], suffix, ".pdf")),
              plot = plot_ized_paired(fig, ann_paired, feature, subtitle), width = 12, height = 5.5, device = cairo_pdf)
       audit[[paste(pos, feature)]] <- ann_box %>% mutate(feature = feature)
+      if (make_box_and_forest) {
+        bf_keep("left",        paste0("ized_vowel_", position_codes[[pos]]), version, feature, plot_ized_boxes(fig, ann_box, feature, subtitle))
+        bf_keep("left_paired", paste0("ized_vowel_", position_codes[[pos]]), version, feature, plot_ized_paired(fig, ann_paired, feature, subtitle))
+      }
+    }
+    
+    # F1 and F2 in one figure for this position: F1 in the top row, F2 in the bottom row
+    if (pos %in% ized_f1f2_positions) {
+      figs <- setNames(lapply(ized_f1f2_features, function(f) ized_figure_data(ized_results, f, pos)), ized_f1f2_features)
+      figs <- figs[!vapply(figs, is.null, logical(1))]
+      if (length(figs) > 0) {
+        tokens <- bind_rows(imap(figs, ~ mutate(.x$tokens, feature = .y))) %>% mutate(feature = factor(feature, levels = ized_f1f2_features))
+        ann <- bind_rows(imap(figs, ~ mutate(bracket_data(.x$tokens, .x$p), feature = .y))) %>% mutate(feature = factor(feature, levels = ized_f1f2_features))
+        ggsave(filename = file.path(fig_dir, paste0("ized_F1_F2_", position_codes[[pos]], suffix, ".pdf")),
+               plot = plot_ized_f1f2(tokens, ann, subtitle), width = 12, height = 9, device = cairo_pdf)
+      }
     }
   }
   bind_rows(audit)
@@ -920,6 +1157,7 @@ write_other_figures <- function(other_results, version) {
     plots <- list()
     for (feature in model_specs$name) {
       plots[[feature]] <- plot_other_distribution(other_results, feature, pos, subtitle)
+      bf_keep("left", paste0("other_vowel_", pos_name), version, feature, plots[[feature]])
       ggsave(filename = file.path(fig_dir, paste0("other_", feature, "_", pos_name, suffix, ".pdf")), plot = plots[[feature]],
              width = 8, height = 6, device = cairo_pdf)
     }
@@ -998,6 +1236,7 @@ for (version in run_vowel_versions) {
   print(count(run$comparison_pairs, group, position, outcome), n = Inf)            # a check: how many comparisons each block holds (15, 10, 1 ...)
   run$latex <- write_pair_tables(run$comparison_pairs, table_units[names(table_units) != "consonant"], version)
   run$heatmaps <- write_heatmaps(run$comparison_pairs, filter(heatmap_units, group != "consonant"), heatmap_orders, version)
+  run$forests <- write_forests(run$comparison_pairs, filter(heatmap_units, group != "consonant"), heatmap_orders, version)
   
   # keep the version; the fitted models and data copies go when free_memory is TRUE
   run$ized_results  <- map(run$ized_results,  ~ map(.x, slim_model))
@@ -1007,3 +1246,113 @@ for (version in run_vowel_versions) {
 }
 # vowel_runs$full$other_results$other_prec$CPP$pairs       # the 15 comparisons of one model
 # vowel_runs$thirds$comparison_pairs                       # every comparison of a version in one table
+## ---- 11. box_and_forest: the distributions (left) next to the forest plot (right), feature by feature ----------------------------
+# Nothing is redrawn: the half-violin / box plots of sections 5 and 9 and the forest plots of section 6 were kept as they were made
+# (make_box_and_forest, at the top), and this section only arranges them. For every feature the distribution plot of the means is on the
+# left and the forest plot of the estimated differences on the right. One figure per group: the consonants, the vowels next to the other
+# targets (ħ ʕ h ʔ w j), and the vowels next to the -ized targets (t tˤ d dˤ s sˤ); each of the vowel groups for the preceding, the
+# following and the pooled vowels, in every vowel version run above (the thirds files end in _thirds).
+# File names: <unit>_box_and_forest_<feature>[_thirds].pdf, e.g. consonant_box_and_forest_F1.pdf, ized_vowel_pooled_box_and_forest_CPP_thirds.pdf
+box_forest_features        <- table_outcomes      # the features drawn, top to bottom (the forest plots have no f0 unless table_outcomes has it)
+box_forest_per_feature     <- TRUE                # TRUE = one figure per feature (violin + forest); FALSE = one figure per group with every feature in it
+box_forest_pairs_per_row   <- 2                   # how many violin + forest pairs sit next to each other in a row (1 = one feature per row)
+box_forest_widths          <- c(1, 1.25)          # width of the violin plot : width of the forest plot within a pair
+box_forest_pair_width      <- 16                  # inches for one pair (violin + forest)
+box_forest_ized_style      <- "boxes"             # the left plot of the -ized groups: "boxes" = box plots of the tokens, "paired" = the lines between participants
+box_forest_number_plots    <- TRUE                # TRUE = each plot is numbered "1)", "2)" (left to right) so the caption can refer to them
+box_forest_show_title      <- FALSE               # TRUE = also a title above each figure (the group, and the position of the vowels)
+box_forest_show            <- FALSE               # TRUE = each figure is also drawn in the plot window
+# CAPTION: text under each figure. box_forest_caption is used for every figure; box_forest_captions overrides it for single figures, named by
+# the file name without .pdf, e.g. box_forest_captions <- list(consonant_box_and_forest_F1 = "Figure 3. ...").  NULL / no entry = no caption.
+box_forest_caption         <- NULL
+box_forest_captions        <- list()
+box_forest_caption_width   <- 160                 # characters per line before the caption wraps
+box_forest_caption_size    <- 16                  # text size of the caption
+
+# the left plot, adjusted so that it sits next to a forest plot: no legend (the categories are written on the axis), no feature title
+tidy_left_plot <- function(p, group, feature) {
+  p <- p + theme(legend.position = "none") +
+    labs(title = unname(outcome_labels[feature]), subtitle = NULL) +       # the feature name above the distributions, as above the forest plot
+    theme(plot.title = element_text(size = 20, face = "bold", hjust = 0.5, family = plot_font))
+  if (group == "consonant") {          # the consonant plots (section 5) have no category labels (their legend names the consonants): write them on the axis
+    p <- p + theme(axis.text.y = element_text(size = 20, family = plot_font), axis.ticks.y = element_blank())
+  }
+  p
+}
+
+# the forest plot, adjusted the same way: the feature name is a real plot title (not the facet strip), with the same text style as the title
+# of the left plot, so the two titles sit on one line
+tidy_forest_plot <- function(p, feature) {
+  p + labs(title = unname(outcome_labels[feature])) +
+    theme(strip.text = element_blank(), strip.background = element_blank(),
+          plot.title = element_text(size = 20, face = "bold", hjust = 0.5, family = plot_font),
+          plot.margin = margin(10, 35, 10, 10))                  # some room before the next pair
+}
+
+# one figure from a list of features: violin | forest, violin | forest, ...
+compose_box_forest <- function(pair_list, title, caption) {
+  n_across <- min(box_forest_pairs_per_row, length(pair_list))
+  cells <- list(); n_comparisons <- c()
+  for (pr in pair_list) {
+    cells <- c(cells, list(pr$left, pr$forest))
+    n_comparisons <- c(n_comparisons, nrow(pr$forest$data))
+  }
+  while (length(cells) %% (2 * n_across) != 0) cells <- c(cells, list(patchwork::plot_spacer()))     # fills the last row
+  
+  # row heights (inches): the forest plots need about 0.4 inch per comparison (plus two rows for the header line)
+  row_of_pair <- ceiling(seq_along(pair_list) / n_across)
+  row_heights <- tapply(n_comparisons, row_of_pair, function(n) 2.8 + 0.4 * (max(n) + 2))
+  
+  fig <- patchwork::wrap_plots(cells, ncol = 2 * n_across, widths = rep(box_forest_widths, n_across), heights = as.numeric(row_heights)) +
+    patchwork::plot_annotation(
+      title = title,
+      tag_levels = if (box_forest_number_plots) list(paste0(seq_len(2 * length(pair_list)), ")")),      # 1) 2) ... in reading order caption = if (!is.null(caption)) stringr::str_wrap(caption, box_forest_caption_width),
+      theme = theme(plot.title = element_text(size = 26, face = "bold", hjust = 0.5, family = plot_font),
+                    plot.caption = element_text(size = box_forest_caption_size, hjust = 0, family = plot_font, lineheight = 1.1,
+                                                margin = margin(t = 14)))) &
+    theme(plot.tag = element_text(size = 24, face = "bold", family = plot_font))      # the plot numbers (set on every plot)
+  caption_lines <- if (is.null(caption)) 0 else length(strsplit(stringr::str_wrap(caption, box_forest_caption_width), "\n")[[1]])
+  height <- sum(row_heights) + 1.6 + (if (is.null(title)) 0 else 0.9) + 0.35 * caption_lines
+  list(plot = fig, width = box_forest_pair_width * n_across, height = height)
+}
+
+write_box_and_forest <- function(units, version = "full") {
+  suffix <- version_suffix[[version]]
+  pos_labels <- position_labels_by_version[[version]]
+  for (k in seq_len(nrow(units))) {
+    unit <- units[k, ]
+    left_kind <- if (unit$group == "ized_vowel" && box_forest_ized_style == "paired") "left_paired" else "left"
+    
+    # the pairs that exist (a model that failed leaves its feature out)
+    pairs <- list()
+    for (f in box_forest_features) {
+      key <- paste(unit$name, version, f, sep = "|")
+      left <- bf_store[[left_kind]][[key]]; forest <- bf_store$forest[[key]]
+      if (is.null(left) || is.null(forest)) next
+      pairs[[f]] <- list(left = tidy_left_plot(left, unit$group, f), forest = tidy_forest_plot(forest, f))
+    }
+    if (length(pairs) == 0) next
+    
+    title <- if (!box_forest_show_title) NULL else
+      paste0(forest_group_titles[[unit$group]], if (is.na(unit$position)) "" else paste0(" (", pos_labels[[unit$position]], ")"))
+    figures <- if (box_forest_per_feature) lapply(pairs, list) else list(all = unname(pairs))      # a list of figures, each a list of pairs
+    
+    for (fig_label in names(figures)) {
+      figure_name <- paste0(unit$name, "_box_and_forest", if (box_forest_per_feature) paste0("_", fig_label) else "", suffix)
+      caption <- box_forest_captions[[figure_name]] %||% box_forest_caption
+      composed <- compose_box_forest(figures[[fig_label]], title, caption)
+      ggsave(filename = file.path(fig_dir, paste0(figure_name, ".pdf")), plot = composed$plot,
+             width = composed$width, height = composed$height, device = cairo_pdf)
+      if (box_forest_show) print(composed$plot)
+    }
+  }
+  invisible(NULL)
+}
+
+if (make_box_and_forest) {
+  write_box_and_forest(filter(heatmap_units, group == "consonant"), "full")                 # the consonants (one version)
+  for (version in run_vowel_versions) {                                                     # the vowel groups, once per vowel version
+    write_box_and_forest(filter(heatmap_units, group != "consonant"), version)
+  }
+  release(bf_store)
+}

@@ -15,6 +15,30 @@
 #   7. Fricatives
 #   8. Output
 #   (free_memory, set after the libraries, controls whether big objects are removed once they are no longer needed)
+#
+# OUTPUTS: every file this script writes (<base_path> is the first volume in sync_paths that exists)
+#   data files (.csv) in <base_path>/vs/output_preproc
+#     pharylary_subset_mean_truncated.csv              the consonant targets (ħ ʕ h ʔ w j): one row per frame, with the token means, Delta-F normalised
+#                                                      formants, logs, z-scores, outlier flags and H1res (read by the models script)
+#     pharylary_vowel_context_subset_mean.csv          the vowels before and after each target (whole vowels): same measures, one block of rows per
+#                                                      vowel interval x target pairing (context_id) (read by the models script, version "full")
+#     pharylary_vowel_context_thirds_subset_mean.csv   the same vowels, but only the last third of each preceding vowel and the first third of each
+#                                                      following vowel (read by the models script, version "thirds")
+#     pharylary_vsequence_for_gamm.csv                 the V-sequence tier (CV, VCV and VC sequences), frame by frame, for the time-series GAMM
+#     pharylary_vowel_ipa_check.csv                    check of the vowel labels: TextGrid label vs the vowel expected from the IPA, per phrase and position
+#     pharylary_vowel_swap_key_from_ipa.csv            the IPA relabellings written as a swap key (phrase, from, to), with a conflict flag
+#     pharylary_vowel_group_counts.csv                 per participant x vowel label: tokens, rows, distinct F1/F2 points, and whether the Mahalanobis
+#                                                      outlier distance could be computed
+#   LaTeX tables (.tex) in <base_path>/1A/tables
+#     phrases_per_participant_table.tex                target words left per participant after cleaning, out of the group's intended total, with a percent
+#     trials_per_segment_table.tex                     trials (participant x phrase) per target consonant and per vowel label
+#     vowels_per_label_table.tex                       the vowels relabelled to /a i u/: unique phrases with each before (Preceding) and after (Following) a target
+#     vowels_by_target_table.tex                       pivot: the targets down the side, /a/ /i/ /u/ across, each split into Preceding and Following (unique phrases)
+#     vowel_trials_table.tex                           trials (participant x phrase) with each of /a i u/ next to a target
+#     target_trials_table.tex                          trials (participant x phrase) for each target segment
+#   figures (.pdf) in <base_path>/1A/figs
+#     formant_outliers.pdf                             F1 by F2 scatter for each consonant, with the Mahalanobis outliers marked
+#     formant_outliers_removed.pdf                     the same scatter after the outliers are removed
 
 # ---------------------------------------------------------------------------
 # 1. LIBRARY LOADING
@@ -249,13 +273,26 @@ group_totals <- c(group1 = 157, group2 = 162, group3 = 172)      # the total num
 in_groups <- unlist(participant_groups)
 if (anyDuplicated(in_groups) > 0) stop("in more than one group: ", paste(unique(in_groups[duplicated(in_groups)]), collapse = ", "))
 
+# The percentage is out of the group's INTENDED total (group_totals, set above from the design of the experiment), never out of anything counted
+# in the data, so exclusions and one participant's own count do not change the denominator. 89/100 shows 89%. Only a participant with ALL of
+# their phrases shows 100% (99.6% is shown as 99%, not rounded up to look complete). A participant in no group has no total and shows "--".
+percent_digits <- 0                                                  # decimals shown in the percentage (0 = whole numbers)
+format_percent <- function(phrases, total) {
+  pct <- 100 * phrases / total
+  scale <- 10^percent_digits
+  shown <- if_else(phrases >= total, 100, floor(pct * scale + 0.5) / scale)                 # round half up
+  shown <- if_else(phrases < total & shown >= 100, 100 - 1 / scale, shown)                  # never 100% unless complete
+  if_else(is.na(total), "--", paste0(formatC(shown, format = "f", digits = percent_digits), "%"))
+}
+
 phrase_counts <- tibble(participant = all_participants) %>%
   left_join(data %>% group_by(participant) %>% summarise(phrases = n_distinct(phrase), .groups = "drop"), by = "participant") %>%
   mutate(phrases = coalesce(phrases, 0L)) %>%                                  # nothing left in `data` = 0 phrases
   left_join(tibble(group = names(participant_groups), participant = unname(participant_groups)) %>% unnest(participant),
             by = "participant") %>%
   mutate(total = unname(group_totals[group]),
-         Phrases = if_else(is.na(total), as.character(phrases), paste0(phrases, "/", total)))
+         Phrases = if_else(is.na(total), as.character(phrases), paste0(phrases, "/", total)),
+         Percent = format_percent(phrases, total))
 
 # checks on the groups
 cat("\n--- Phrases per participant (cleaned data) ---\n")
@@ -273,10 +310,10 @@ if (nrow(too_many) > 0) {
   cat("More phrases than their group total (check the group):\n")
   print(select(too_many, participant, group, phrases, total))
 }
-print(select(phrase_counts, participant, group, Phrases), n = Inf)
+print(select(phrase_counts, participant, group, Phrases, Percent), n = Inf)
 
-# the LaTeX table: Participant | Phrases pairs side by side (n_blocks of them), filled down each block in alphabetical order,
-# so that it fits on one page
+# the LaTeX table: Participant | Phrases | Percent triples side by side (n_blocks of them), filled down each block in alphabetical order,
+# so that it fits on one page (with 3 blocks the table has 9 columns: use n_blocks <- 2 if that is too wide)
 n_blocks <- 3
 phrase_table_path <- file.path(base_path, '1A/tables/phrases_per_participant_table.tex')
 dir.create(dirname(phrase_table_path), recursive = TRUE, showWarnings = FALSE)
@@ -286,11 +323,12 @@ rows_per_block <- ceiling(nrow(sorted_counts) / n_blocks)
 padding <- rep("", rows_per_block * n_blocks - nrow(sorted_counts))              # blank cells in the last block
 participant_matrix <- matrix(c(sorted_counts$participant, padding), nrow = rows_per_block)    # one column per block, filled down
 phrases_matrix     <- matrix(c(sorted_counts$Phrases, padding),     nrow = rows_per_block)
-# interleave the columns: Participant 1, Phrases 1, Participant 2, Phrases 2, ...
-phrase_matrix <- cbind(participant_matrix, phrases_matrix)[, c(rbind(seq_len(n_blocks), n_blocks + seq_len(n_blocks)))]
+percent_matrix     <- matrix(c(sorted_counts$Percent, padding),     nrow = rows_per_block)
+# interleave the columns: Participant 1, Phrases 1, Percent 1, Participant 2, Phrases 2, Percent 2, ...
+phrase_matrix <- cbind(participant_matrix, phrases_matrix, percent_matrix)[, c(rbind(seq_len(n_blocks), n_blocks + seq_len(n_blocks), 2 * n_blocks + seq_len(n_blocks)))]
 
 phrase_table_latex <- kable(phrase_matrix, format = "latex", booktabs = TRUE, linesep = "",
-                            col.names = rep(c("Participant", "Target Words"), n_blocks), align = rep(c("l", "c"), n_blocks),
+                            col.names = rep(c("Participant", "Target", "Percent"), n_blocks), align = rep("c", 3 * n_blocks),
                             caption = "Number of target words per participant after initial data transformation. Increases in total target words reflect additional target words added for later groups of participants as the experiment progressed and the carrier phrase was updated. Refer to Experiment 1: Stimuli for details.", label = "phrases_per_participant") %>%
   kable_styling(latex_options = "hold_position", font_size = 9)
 cat(phrase_table_latex, file = phrase_table_path)
@@ -1241,7 +1279,89 @@ vowel_trial_counts <- vowel_trials %>%
   summarise(trials = n_distinct(paste(participant, phrase)), .groups = "drop") %>%
   arrange(desc(trials))
 if (!is.null(vowel_rows)) vowel_trial_counts <- tibble(segment = vowel_rows) %>% left_join(vowel_trial_counts, by = "segment")
-release(vowel_trials)
+
+# FOUR SMALL TABLES of the vowels and the targets, all from the data as it stands here: after the relabelling (swap key, IPA, length marks) and
+# before any filtering for the models (the outlier flags are only flags; no vowel is dropped except the labels that are not a / i / u).
+# Two kinds of count: "unique phrases" = how many different stimulus words (phrase numbers) there are, however many participants said them;
+# "trials" = participant x phrase, as in the segment table in section 8.
+#   vowels_per_label_table.tex   rows /a i u/:  unique phrases with that vowel before the target (Preceding) and after it (Following)
+#   vowels_by_target_table.tex   rows = the targets, columns = /a i u/ each split into Preceding and Following (unique phrases)
+#   vowel_trials_table.tex       rows /a i u/:  trials with that vowel next to a target
+#   target_trials_table.tex      rows = the targets: trials with that target
+# Every vowel label is reduced to a / i / u with the same key as the models script (length marks ignored); any other vowel (e, the diphthongs ...)
+# is left out of these tables and counted in the message below.
+vowel_key <- c("ɑ" = "a", "a" = "a", "æ" = "a", "i" = "i", "ɪ" = "i", "u" = "u", "ʊ" = "u")
+vowel_levels <- c("a", "i", "u")
+table_dir_cleaning <- file.path(base_path, '1A/tables')
+dir.create(table_dir_cleaning, recursive = TRUE, showWarnings = FALSE)
+
+vowel_units <- vowel_trials %>%                          # one row per participant x phrase x target x side the vowel is on
+  distinct(participant, phrase, target = target_interval, vowel_position, vowel_label = interval) %>%
+  mutate(vowel = factor(unname(vowel_key[str_remove_all(vowel_label, "[ːˑ:]")]), levels = vowel_levels))
+cat("\nVowel rows left out of the a / i / u tables (not a, i or u after relabelling):\n")
+print(vowel_units %>% filter(is.na(vowel)) %>% count(vowel_label, sort = TRUE), n = Inf)
+vowel_units <- filter(vowel_units, !is.na(vowel))
+
+# 1. unique phrases per vowel, before and after the target
+vowel_phrase_counts <- vowel_units %>%
+  group_by(Vowel = vowel) %>%
+  summarise(Preceding = n_distinct(phrase[vowel_position == "preceding"]),
+            Following = n_distinct(phrase[vowel_position == "following"]), .groups = "drop") %>%
+  complete(Vowel = factor(vowel_levels, levels = vowel_levels), fill = list(Preceding = 0L, Following = 0L)) %>%
+  mutate(Vowel = paste0("/", Vowel, "/"))
+cat("\n--- Unique phrases per vowel ---\n"); print(vowel_phrase_counts)
+vowel_phrase_table_latex <- vowel_phrase_counts %>%
+  kable(format = "latex", booktabs = TRUE, align = "lcc", linesep = "",
+        caption = "Number of unique phrases with each vowel before (Preceding) and after (Following) a target segment.", label = "vowels_per_label") %>%
+  kable_styling(latex_options = "hold_position", font_size = 9)
+cat(vowel_phrase_table_latex, file = file.path(table_dir_cleaning, "vowels_per_label_table.tex"))
+
+# 2. the same, for every target: the vowel on top (split into Preceding and Following), the targets down the side
+vowel_by_target <- vowel_units %>%
+  group_by(Target = factor(target, levels = targets), vowel, vowel_position) %>%
+  summarise(n = n_distinct(phrase), .groups = "drop") %>%
+  complete(Target, vowel, vowel_position = c("preceding", "following"), fill = list(n = 0L)) %>%
+  mutate(column = paste(vowel, vowel_position, sep = "_")) %>%
+  select(Target, column, n) %>%
+  pivot_wider(names_from = column, values_from = n) %>%
+  select(Target, all_of(as.vector(rbind(paste0(vowel_levels, "_preceding"), paste0(vowel_levels, "_following"))))) %>%
+  filter(rowSums(across(-Target)) > 0) %>%              # a target that has no vowel next to it at all is not listed
+  mutate(Target = as.character(Target))
+cat("\n--- Unique phrases per target and vowel ---\n"); print(vowel_by_target, n = Inf)
+vowel_by_target_latex <- vowel_by_target %>%
+  kable(format = "latex", booktabs = TRUE, align = "lcccccc", linesep = "",
+        col.names = c("Target", rep(c("Preceding", "Following"), length(vowel_levels))),
+        caption = "Number of unique phrases with each vowel before (Preceding) and after (Following) each target segment.", label = "vowels_by_target") %>%
+  add_header_above(c(" " = 1, setNames(rep(2, length(vowel_levels)), paste0("/", vowel_levels, "/")))) %>%
+  kable_styling(latex_options = "hold_position", font_size = 9)
+cat(vowel_by_target_latex, file = file.path(table_dir_cleaning, "vowels_by_target_table.tex"))
+
+# 3. trials per vowel (a trial = one participant x phrase; a trial with the vowel on both sides of a target counts once)
+vowel_trial_table <- vowel_units %>%
+  group_by(Vowel = vowel) %>%
+  summarise(Trials = n_distinct(paste(participant, phrase)), .groups = "drop") %>%
+  complete(Vowel = factor(vowel_levels, levels = vowel_levels), fill = list(Trials = 0L)) %>%
+  mutate(Vowel = paste0("/", Vowel, "/"))
+cat("\n--- Trials per vowel ---\n"); print(vowel_trial_table)
+vowel_trial_latex <- vowel_trial_table %>%
+  kable(format = "latex", booktabs = TRUE, align = "lc", linesep = "",
+        caption = "Number of trials with each vowel next to a target segment.", label = "vowel_trials") %>%
+  kable_styling(latex_options = "hold_position", font_size = 9)
+cat(vowel_trial_latex, file = file.path(table_dir_cleaning, "vowel_trials_table.tex"))
+
+# 4. trials per target (from target_tokens, the target set of section 4: after cleaning and the mismatch filter)
+target_trial_table <- target_tokens %>%
+  group_by(Target = factor(interval, levels = targets)) %>%
+  summarise(Trials = n_distinct(paste(participant, phrase)), .groups = "drop") %>%
+  complete(Target, fill = list(Trials = 0L)) %>%
+  mutate(Target = as.character(Target))
+cat("\n--- Trials per target ---\n"); print(target_trial_table, n = Inf)
+target_trial_latex <- target_trial_table %>%
+  kable(format = "latex", booktabs = TRUE, align = "lc", linesep = "",
+        caption = "Number of trials for each target segment.", label = "target_trials") %>%
+  kable_styling(latex_options = "hold_position", font_size = 9)
+cat(target_trial_latex, file = file.path(table_dir_cleaning, "target_trials_table.tex"))
+release(vowel_trials, vowel_units)
 
 # Write results to CSV
 vowel_output_path <- file.path(base_path, 'vs/output_preproc/pharylary_vowel_context_subset_mean.csv')
