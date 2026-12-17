@@ -4,20 +4,20 @@
 #   1. Setup                 libraries, paths, font, the memory switch (free_memory), and the settings both analyses share
 #   2. Data                  the consonant data are loaded and prepared (prepare_units); the vowel files are loaded in PART C
 #   PART A: CONSONANTS       3. models   4. tidy table and model formulas   5. distribution plots (half violins)
-#   PART B: COMPARISONS      6. functions that write the LaTeX tables, heat maps and forest plots of all pairwise comparisons (used for every group)
-#                            7. the consonant tables, heat maps and forest plots
+#   PART B: COMPARISONS      6. functions that write the LaTeX tables and forest plots of all pairwise comparisons (used for every group)
+#                            7. the consonant tables and forest plots
 #   PART C: VOWELS           8. settings   9. functions (data, models, figures)   10. the loop that runs every vowel version
 #                            A vowel version is one vowel data file: "full" (the mean of the whole preceding / following vowel) and
 #                            "thirds" (the last third of the preceding vowel, the first third of the following one). Both go through
-#                            exactly the same code. Each version gets models for the vowels before the target, after the target, and
-#                            both together ("pooled"), for the other targets (ħ ʕ h ʔ w j) and for the -ized pairs (s/sˤ, t/tˤ, d/dˤ).
+#                            exactly the same code. Each version gets models for the vowels before the target and for the vowels after the target
+#                            (analysed separately), for the other targets (ħ ʕ h ʔ w j) and for the -ized pairs (s/sˤ, t/tˤ, d/dˤ).
 #   11. box_and_forest       (at the end) every feature's distribution plot (left) next to its forest plot (right), for the consonants, the vowels next
 #                            to the other targets and the vowels next to the -ized targets; built from the plots made above, nothing is refitted
 #
 #   ---- OUTPUTS: every file this script writes -------------------------------------------------------------------------------------
 #   Folders: figures (.pdf) -> <base_path>/1A/figs     LaTeX tables (.tex) -> <base_path>/1A/tables
 #            the six consonant .tif plots -> the working directory (getwd()), not fig_dir
-#   <pos> = preceding, following or pooled (preceding and following vowels together).  <feat> = F1, F2, H1res, CPP, soe (f0 is in the
+#   <pos> = preceding or following.  <feat> = F1, F2, H1res, CPP, soe (f0 is in the
 #   distribution figures only).  <set> = formants (F1 and F2 side by side) or other (H1res, CPP and SoE side by side).
 #   Every VOWEL file is written twice: once for the whole vowel (the name as written below) and once for the vowel thirds (_thirds added
 #   just before the ending: F1_preceding_thirds.pdf, other_vowel_pairs_formants_thirds_table.tex). The consonants are written once.
@@ -28,36 +28,36 @@
 #     resH1.tif CPP.tif soe.tif F1.tif F2.tif f0.tif          one half violin + box plot per feature, a bar per consonant (working directory)
 #     resH1_CPP_soe_grid.pdf                                  the Residual H1*, CPP and SoE plots side by side, with the consonant legend
 #     F1_F2_grid.pdf                                          the F1 and F2 plots side by side, with the consonant legend
-#     consonant_heatmap_<set>.pdf                             heat map of every pairwise comparison (direction + significance)
 #     consonant_forest_<set>.pdf                              forest plot of every pairwise comparison (estimate and 95% Tukey interval)
 #     consonant_box_and_forest_<feat>.pdf                     1) distribution plot and 2) forest plot of one feature, side by side
 #     consonant_model_formulas_table.tex                      the model formulas and which consonants each model leaves out
+#     model_summary_table.tex                                 one row per kind of model (consonants, vowels next to the other targets, -ized): formula, segments in it, vowel position
 #     consonant_pairs_<set>_table.tex                         table of every pairwise comparison (estimate, SE, df, t, p)
+#     consonant_model_<set>_table.tex                         the model output: every fixed effect (estimate, SE, df, t, p), the random-effect variances, N
 #
 #   VOWELS NEXT TO THE OTHER TARGETS (ħ ʕ h ʔ w j; vowel /a/ shown), one set of files for each <pos>
 #     other_<feat>_<pos>.pdf  and  other_f0_<pos>.pdf         half violin + box plot of one feature, a bar per target
 #     other_F1_F2_grid_<pos>.pdf                              the F1 and F2 plots side by side
 #     other_resH1_CPP_soe_grid_<pos>.pdf                      the Residual H1*, CPP and SoE plots side by side
-#     other_vowel_<pos>_heatmap_<set>.pdf                     heat map of every pairwise comparison
 #     other_vowel_<pos>_forest_<set>.pdf                      forest plot of every pairwise comparison
 #     other_vowel_<pos>_box_and_forest_<feat>.pdf             1) distribution plot and 2) forest plot of one feature, side by side
 #     other_vowel_pairs_<set>_table.tex                       comparisons for preceding AND following vowels, in one table
-#     other_vowel_pooled_pairs_<set>_table.tex                comparisons for the pooled vowels
+#     other_vowel_model_<set>_table.tex                       the model output of the same models (see consonant_model_<set>)
 #
 #   VOWELS NEXT TO THE -IZED TARGETS (t / tˤ, d / dˤ, s / sˤ; vowel /a/), one set of files for each <pos>
 #     <feat>_<pos>.pdf  and  f0_<pos>.pdf                     box plots with the tokens, one panel per pair, with the p-value bracket
 #     <feat>_paired_<pos>.pdf  and  f0_paired_<pos>.pdf       one point per participant with a line between the two conditions, and the group mean line
-#     ized_F1_F2_<pos>.pdf                                    (<pos> = preceding or following only) the F1 box plots in the top row and the F2 box plots in the bottom row
-#     ized_vowel_<pos>_heatmap_<set>.pdf                      heat map of the three plain vs pharyngealized comparisons
+#     ized_F1_F2_<pos>.pdf                                    the F1 box plots in the top row and the F2 box plots in the bottom row
 #     ized_vowel_<pos>_forest_<set>.pdf                       forest plot of those comparisons
 #     ized_vowel_<pos>_box_and_forest_<feat>.pdf              1) box plot (or paired plot, see box_forest_ized_style) and 2) forest plot, side by side
 #     ized_vowel_pairs_<set>_table.tex                        comparisons for preceding AND following vowels, in one table
-#     ized_vowel_pooled_pairs_<set>_table.tex                 comparisons for the pooled vowels
+#     ized_vowel_model_<set>_table.tex                        the model output of the same models (one block per feature, position and pair)
 #
-#   File counts: 11 consonant figures + 116 per vowel version (232 for full and thirds) = 243 .pdf, plus the 6 .tif, and 19 .tex tables.
+#   File counts: 9 consonant figures + 70 per vowel version (140 for full and thirds) = 149 .pdf, plus the 6 .tif, and 22 .tex tables.
 #   (forest_per_feature <- TRUE writes <unit>_forest_<feat>.pdf instead of _forest_<set>.pdf; box_forest_per_feature <- FALSE writes one
 #   <unit>_box_and_forest[_thirds].pdf per group instead of one per feature.)
-#   In the R session: vowel_runs$full / vowel_runs$thirds hold the model summaries, tests and comparison tables of each vowel version.
+#   In the R session: consonant_results (feature -> model), and for the vowels ized_results and other_results (version -> data set -> feature -> model,
+#   e.g. ized_results$full$t_ized_prec$F1$summary), vowel_pairs and vowel_model_terms (one table per version); vowel_runs holds all of it per version.
 
 ## ---- 1. Setup ----------------------------------------------------------------------------------------------
 library(lmerTest)
@@ -85,7 +85,7 @@ release <- function(...) {           # release(a, b) deletes a and b from the pl
 # arranges them side by side at the end. The kept plots are released after section 11 when free_memory is TRUE.
 make_box_and_forest <- TRUE
 bf_store <- list(left = list(), left_paired = list(), forest = list())
-bf_keep <- function(kind, unit, version, feature, p) {         # unit = the name of a heat-map unit (consonant, other_vowel_preceding ...)
+bf_keep <- function(kind, unit, version, feature, p) {         # unit = the name of a figure unit (consonant, other_vowel_preceding ...)
   if (make_box_and_forest) bf_store[[kind]][[paste(unit, version, feature, sep = "|")]] <<- p
   invisible(NULL)
 }
@@ -150,10 +150,61 @@ vowel_files <- c(full   = "pharylary_vowel_context_subset_mean.csv",            
 run_vowel_versions <- c("full", "thirds")                                         # drop one to run only the other
 version_suffix <- c(full = "", thirds = "_thirds")
 
-# the vowel positions: preceding and following the target, and both together (pooled)
+# the vowel positions: preceding and following the target, each analysed on its own
 vowel_positions <- c(prec = "preceding", fol = "following")                       # the values of the vowel_position column
-position_codes  <- c(vowel_positions, all = "pooled")                             # short name in the data-set names = position of the analysis
+position_codes  <- vowel_positions                                                 # short name in the data-set names = position of the analysis
 position_levels <- unname(position_codes)                                         # order of the positions in tables and file names
+
+## ---- 1b. TABLE TEXT: the captions and notes of every LaTeX table (edit the words here) -------------------------------------
+# All the wording of the tables is in this one block, as plain text. Nothing else in the script needs to be touched to change it.
+#   * Each caption / note is one line in quotes. LaTeX is allowed inside the quotes ($p$, $<$, \\textit{...}); write every backslash twice.
+#   * Names: <unit> is consonant, other_vowel or ized_vowel; <set> is formants (F1 and F2) or other (Residual H1*, CPP, SoE).
+#     A table's name is also its label (\ref{tab:<name>}) and the start of its .tex file name.
+#   * The vowel tables are written twice: for the full vowels, and for the vowel thirds. The thirds get table_caption_thirds added to the
+#     caption and table_note_thirds added to the note.
+
+## captions of the pairwise-comparison tables (<unit>_pairs_<set>)
+table_captions <- c(
+  consonant_pairs_formants   = "Pairwise comparisons of Segment for F1 and F2 (Pharyngeal and Laryngeal Groups)",
+  consonant_pairs_other      = "Pairwise comparisons of Segment for Residual H1*, CPP, and SoE (Pharyngeal, Laryngeal, and Approximant Groups)",
+  other_vowel_pairs_formants = "Pairwise comparisons of Segment for F1 and F2 of the preceding and following vowels (Pharyngeal, Laryngeal, and Approximant Targets)",
+  other_vowel_pairs_other    = "Pairwise comparisons of Segment for Residual H1*, CPP, and SoE of the preceding and following vowels (Pharyngeal, Laryngeal, and Approximant Targets)",
+  ized_vowel_pairs_formants  = "Pairwise comparisons of plain and pharyngealized targets for F1 and F2 of the preceding and following vowels",
+  ized_vowel_pairs_other     = "Pairwise comparisons of plain and pharyngealized targets for Residual H1*, CPP, and SoE of the preceding and following vowels"
+)
+
+## captions of the model-output tables (<unit>_model_<set>)
+model_captions <- c(
+  consonant_model_formants   = "Linear mixed-effects model results for F1 and F2 (Pharyngeal and Laryngeal Groups)",
+  consonant_model_other      = "Linear mixed-effects model results for Residual H1*, CPP, and SoE (Pharyngeal, Laryngeal, and Approximant Groups)",
+  other_vowel_model_formants = "Linear mixed-effects model results for F1 and F2 of the preceding and following vowels (Pharyngeal, Laryngeal, and Approximant Targets)",
+  other_vowel_model_other    = "Linear mixed-effects model results for Residual H1*, CPP, and SoE of the preceding and following vowels (Pharyngeal, Laryngeal, and Approximant Targets)",
+  ized_vowel_model_formants  = "Linear mixed-effects model results for F1 and F2 of the preceding and following vowels (plain and pharyngealized targets)",
+  ized_vowel_model_other     = "Linear mixed-effects model results for Residual H1*, CPP, and SoE of the preceding and following vowels (plain and pharyngealized targets)"
+)
+
+## captions of the two overview tables
+formulas_caption <- "Model formulas for the consonant analyses."                                  # consonant_model_formulas_table.tex
+summary_caption  <- "Summary of the linear mixed-effects models, fit with \\texttt{lmer}."         # model_summary_table.tex
+
+## the text added for the vowel thirds
+table_caption_thirds <- " (vowel thirds next to the target)"
+table_note_thirds    <- " The vowel values are means over the last third of the preceding vowel and the first third of the following vowel."
+
+## notes under the pairwise-comparison tables (one per unit)
+table_notes <- c(
+  consonant   = "Estimates are the first segment minus the second. The $p$-values are Tukey-adjusted within each model.",
+  other_vowel = "Estimates are the first segment minus the second, averaged over the vowels of the model. The $p$-values are Tukey-adjusted within each model (one model per feature and vowel position).",
+  ized_vowel  = "Estimates are the first segment minus the second. Each pair was tested in its own model (one per feature and vowel position, vowel /a/), so the $p$-values are not adjusted across pairs."
+)
+
+## notes under the model-output tables (one per unit). {reference} is filled in by the script with the reference levels (what the intercept
+## stands for), e.g. "Segment: j/w", so it always matches the models.
+model_notes <- c(
+  consonant   = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature.",
+  other_vowel = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature and vowel position.",
+  ized_vowel  = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature, vowel position and pair (vowel /a/)."
+)
 
 ## ---- 2. Load and prepare the data: the same steps for every dataset ----------------------------------------
 # The data has one row per millisecond frame. Every column that differs between the frames of one unit (a participant x word x consonant,
@@ -224,6 +275,8 @@ for (i in seq_len(nrow(model_specs))) {
                                          n_obs = nrow(dat),
                                          data = dat)
 }
+# the consonants each model was fit on (kept now: the model data is dropped from consonant_results in section 5 to free memory; used by the table in section 8b)
+consonants_in_model <- map(consonant_results, ~ levels(.x$data$interval_jw))
 # consonant_results$F1$summary         # the model summary of one feature
 # consonant_results$F1$pairs           # its pairwise comparisons
 
@@ -266,7 +319,7 @@ print(select(model_formulas, name, model, left_out))
 model_formulas_latex <- model_formulas %>%
   select(Model = model, `Segments left out` = left_out) %>%
   kable(format = "latex", booktabs = TRUE, escape = FALSE, align = "ll", linesep = "",
-        caption = "Model formulas for the consonant analyses.", label = "model_formulas") %>%
+        caption = formulas_caption, label = "model_formulas") %>%
   kable_styling(latex_options = "hold_position", font_size = 9)
 cat(model_formulas_latex, file = file.path(table_dir, "consonant_model_formulas_table.tex"))
 
@@ -419,14 +472,14 @@ consonant_results <- map(consonant_results, slim_model)
 release(consonant_plots, featuregrid, legend_grob, plot_data, legend_data, dat, mod, emms)
 
 ## ======================================================================================================
-## PART B: PAIRWISE COMPARISONS (LaTeX tables and heat maps), for every group
+## PART B: PAIRWISE COMPARISONS (LaTeX tables and forest plots), for every group
 ## ======================================================================================================
 # The same two outputs for every group, so the groups can be read side by side. Nothing is refitted: every number comes from the $pairs of
 # the models, so the tables and tiles always agree with the models. These are functions; section 7 runs them for the consonants and
 # section 10 for each vowel version.
 #   a "comparison table" has one row per pair: group, position, -ized pair (set), feature (outcome), contrast, estimate, SE, df, t, p
 
-## ---- 6. Functions: tables and heat maps ------------------------------------------------------------------------
+## ---- 6. Functions: tables and forest plots ------------------------------------------------------------------------
 formant_outcomes <- c("F1", "F2")
 feature_sets <- list(formants = formant_outcomes,                               # the features of each table and figure; the name ends the file name
                      other    = setdiff(table_outcomes, formant_outcomes))      # (table_outcomes is set in section 4)
@@ -434,10 +487,8 @@ pair_cols <- c("group", "position", "set", "outcome", "contrast", "estimate", "S
 
 # how each position is named in the vowel tables and figures, by vowel version
 position_labels_by_version <- list(
-  full   = c(preceding = "Preceding Vowels", following = "Following Vowels",
-             pooled = "Preceding and Following Vowels"),
-  thirds = c(preceding = "Preceding Vowels (last third)", following = "Following Vowels (first third)",
-             pooled = "Vowel Thirds Next to the Target (preceding and following)")
+  full   = c(preceding = "Preceding Vowels", following = "Following Vowels"),
+  thirds = c(preceding = "Preceding Vowels (last third)", following = "Following Vowels (first third)")
 )
 
 ## the LaTeX tables ------------------------------------------------------------------------------------------------
@@ -445,39 +496,8 @@ position_labels_by_version <- list(
 table_units <- list(
   consonant         = list(group = "consonant",   positions = NA_character_),
   other_vowel       = list(group = "other_vowel", positions = c("preceding", "following")),
-  ized_vowel        = list(group = "ized_vowel",  positions = c("preceding", "following")),
-  other_vowel_pooled = list(group = "other_vowel", positions = "pooled"),
-  ized_vowel_pooled  = list(group = "ized_vowel",  positions = "pooled")
+  ized_vowel        = list(group = "ized_vowel",  positions = c("preceding", "following"))
 )
-
-# caption of every table; its name is also its label (\ref{tab:<name>}) and the start of its .tex file name
-table_captions <- c(
-  consonant_pairs_formants   = "Pairwise comparisons of Segment for F1 and F2 (Pharyngeal and Laryngeal Groups)",
-  consonant_pairs_other      = "Pairwise comparisons of Segment for Residual H1*, CPP, and SoE (Pharyngeal, Laryngeal, and Approximant Groups)",
-  other_vowel_pairs_formants = "Pairwise comparisons of Segment for F1 and F2 of the preceding and following vowels (Pharyngeal, Laryngeal, and Approximant Targets)",
-  other_vowel_pairs_other    = "Pairwise comparisons of Segment for Residual H1*, CPP, and SoE of the preceding and following vowels (Pharyngeal, Laryngeal, and Approximant Targets)",
-  ized_vowel_pairs_formants  = "Pairwise comparisons of plain and pharyngealized targets for F1 and F2 of the preceding and following vowels",
-  ized_vowel_pairs_other     = "Pairwise comparisons of plain and pharyngealized targets for Residual H1*, CPP, and SoE of the preceding and following vowels",
-  other_vowel_pooled_pairs_formants = "Pairwise comparisons of Segment for F1 and F2 of the vowels next to the targets, preceding and following combined (Pharyngeal, Laryngeal, and Approximant Targets)",
-  other_vowel_pooled_pairs_other    = "Pairwise comparisons of Segment for Residual H1*, CPP, and SoE of the vowels next to the targets, preceding and following combined (Pharyngeal, Laryngeal, and Approximant Targets)",
-  ized_vowel_pooled_pairs_formants  = "Pairwise comparisons of plain and pharyngealized targets for F1 and F2 of the vowels next to the targets, preceding and following combined",
-  ized_vowel_pooled_pairs_other     = "Pairwise comparisons of plain and pharyngealized targets for Residual H1*, CPP, and SoE of the vowels next to the targets, preceding and following combined"
-)
-
-# the note under the tables of each unit
-pooled_note <- paste0("The preceding and following vowels are analysed together, with vowel position as a fixed effect; a vowel that follows one target ",
-                      "and precedes another appears twice, so the observations are not fully independent. ")
-table_notes <- c(
-  consonant   = "Estimates are the first segment minus the second. The $p$-values are Tukey-adjusted within each model.",
-  other_vowel = paste0("Estimates are the first segment minus the second, averaged over the vowels of the model. ",
-                       "The $p$-values are Tukey-adjusted within each model (one model per feature and vowel position)."),
-  ized_vowel  = "Estimates are the first segment minus the second. Each pair was tested in its own model (one per feature and vowel position, vowel /a/), so the $p$-values are not adjusted across pairs.",
-  other_vowel_pooled = paste0(pooled_note, "Estimates are the first segment minus the second, averaged over the vowels and the two positions. ",
-                              "The $p$-values are Tukey-adjusted within each model (one model per feature)."),
-  ized_vowel_pooled  = paste0(pooled_note, "Estimates are the first segment minus the second. Each pair was tested in its own model (one per feature, vowel /a/), ",
-                              "so the $p$-values are not adjusted across pairs.")
-)
-thirds_note <- " The vowel values are means over the last third of the preceding vowel and the first third of the following vowel."
 
 # writes the .tex tables of the units in `units` from a comparison table; returns their LaTeX text
 write_pair_tables <- function(pairs_df, units, version = "full") {
@@ -517,12 +537,12 @@ write_pair_tables <- function(pairs_df, units, version = "full") {
       latex <- table_rows %>%
         select(Contrast = contrast, Estimate = estimate, SE, df, `$t$` = t, `$p$` = p) %>%
         kable(format = "latex", booktabs = TRUE, longtable = TRUE, escape = FALSE, align = "lrrrrr", linesep = "",
-              caption = paste0(table_captions[[table_key]], if (version == "thirds") " (vowel thirds next to the target)" else ""),
+              caption = paste0(table_captions[[table_key]], if (version == "thirds") table_caption_thirds else ""),
               label = table_name) %>%
         kable_styling(latex_options = "repeat_header", font_size = 9) %>%
         pack_rows(index = block_index, latex_gap_space = "0.5em")
       # the note is a normal wrapping paragraph under the table (kableExtra's footnote() would stretch a longtable past the page)
-      note <- paste0(table_notes[[unit_name]], if (version == "thirds" && unit$group != "consonant") thirds_note else "")
+      note <- paste0(table_notes[[unit_name]], if (version == "thirds" && unit$group != "consonant") table_note_thirds else "")
       latex <- structure(paste0(latex, "\n\\par\\smallskip\n{\\footnotesize\\raggedright\\textit{Note.} ", note, "}\n"),
                          format = "latex", class = "knitr_kable")
       
@@ -533,114 +553,113 @@ write_pair_tables <- function(pairs_df, units, version = "full") {
   tables
 }
 
-## the heat maps ------------------------------------------------------------------------------------------------------
-# One tile per pair of segments. The tile says whether the pair differs AND in which direction: white = not significant; a colour from the
-# "higher" set = the segment on the x axis (column) is higher than the one on the y axis (row); a colour from the "lower" set = it is lower.
-# Three shades each: * p < .05, ** p < .01, *** p < .001 (Tukey-adjusted, as in the tables). The direction is the sign of the estimate
-# after the pair is put in heat-map order: estimate = column segment minus row segment.
-heat_colors_higher <- c("*" = "#fdd0a2", "**" = "#fd8d3c", "***" = "#d94801")      # column higher than row: light to dark orange
-heat_colors_lower  <- c("*" = "#c6dbef", "**" = "#6baed6", "***" = "#2171b5")      # column lower than row:  light to dark blue
-heat_color_ns      <- "white"                                                      # not significant
-heat_tile_border   <- "grey80"                                                     # the line around every tile (so white tiles show)
-# other ideas (remove the # to use one):
-# heat_colors_higher <- c("*" = "#f4c7c3", "**" = "#e57373", "***" = "#b71c1c"); heat_colors_lower <- c("*" = "#c8e6c9", "**" = "#66bb6a", "***" = "#1b5e20")   # red / green
-# heat_colors_higher <- c("*" = "#e1bee7", "**" = "#ab47bc", "***" = "#6a1b9a"); heat_colors_lower  <- c("*" = "#ffe0b2", "**" = "#ffa726", "***" = "#e65100")   # purple / orange
-show_heatmaps <- TRUE                                                              # TRUE = each heat map is also drawn in the plot window
+## the model-output tables ---------------------------------------------------------------------------------------------
+# One table per feature set and unit, like the pairwise tables, but with the output of the models themselves: every fixed effect (estimate,
+# SE, df, t, p) and the variance of each random intercept, then the number of observations. One block per model: the feature, the vowel
+# position and (-ized) the pair. File names: <unit>_model_<set>[_thirds]_table.tex, next to <unit>_pairs_<set>[_thirds]_table.tex.
+model_table_random_effects <- TRUE        # FALSE = only the fixed effects and the number of observations
 
-heat_levels <- c("higher ***", "higher **", "higher *", "n.s.", "lower *", "lower **", "lower ***")      # top to bottom of the colour bar
-heat_fill <- c(setNames(heat_colors_higher[c("***", "**", "*")], paste("higher", c("***", "**", "*"))),
-               "n.s." = heat_color_ns,
-               setNames(heat_colors_lower[c("*", "**", "***")], paste("lower", c("*", "**", "***"))))
-heat_values <- setNames(3:-3, heat_levels)                                         # the position of each level on the colour bar: 3 (higher ***) ... 0 (n.s.) ... -3 (lower ***)
-heat_legend_title <- "Significance"                                                # title of the colour bar
-heat_labels <- c("higher ***" = "p < .001", "higher **" = "p < .01", "higher *" = "p < .05",      # the text beside each of the seven colours
-                 "n.s." = "n.s.",                                                  # (the caption tells which end means "column higher")
-                 "lower *" = "p < .05", "lower **" = "p < .01", "lower ***" = "p < .001")
-# colour of the writing on each tile: white on dark, black on light (worked out from the fill colours)
-heat_text <- if_else(colSums(col2rgb(heat_fill) * c(0.299, 0.587, 0.114)) / 255 < 0.55, "white", "black")
-names(heat_text) <- names(heat_fill)
+# the note under the model tables of a unit: model_notes (section 1b) with {reference} filled in. The reference level of a factor is its first
+# level (lmer's default): for the consonants the first consonant in the data of each model, for the other targets other_targets[1], for the vowel a.
+model_note <- function(unit_name) {                 # a function, so that other_targets (section 8) is only needed when a vowel table is written
+  reference <- switch(unit_name,
+                      consonant   = {                                                   # h instead of j/w for the models that leave j/w out
+                        refs <- map_chr(table_outcomes, ~ consonants_in_model[[.x]][1])
+                        paste0("Segment: ", paste(map_chr(unique(refs), ~ paste0(.x, " for ", paste(outcome_labels[table_outcomes[refs == .x]], collapse = ", "))), collapse = "; "))
+                      },
+                      other_vowel = paste0("Segment: ", other_targets[1], "; Vowel: a"),
+                      ized_vowel  = "Segment: the plain target of each pair"
+  )
+  str_replace(model_notes[[unit_name]], fixed("{reference}"), reference)
+}
 
-# a heat-map unit = one figure per feature set: a group of the comparison table and ONE position (NA for the consonants)
-heatmap_units <- bind_rows(
+# writes the .tex tables of the units in `units` from a table of model terms (see collect_model_terms); returns their LaTeX text
+write_model_tables <- function(terms_df, units, version = "full") {
+  suffix <- version_suffix[[version]]
+  pos_labels <- position_labels_by_version[[version]]
+  
+  term_rows <- terms_df %>%
+    mutate(outcome_label = unname(outcome_labels[outcome]),
+           pair_label = map_chr(set, ~ if (is.na(.x)) "" else paste0(", ", paste(ized_targets[[.x]], collapse = " vs. "))),     # e.g. ", t vs. tˤ"
+           block = paste0(outcome_label, if_else(is.na(position), "", paste0(", ", str_to_lower(pos_labels[position]))), pair_label),   # e.g. "F1, preceding vowels, t vs. tˤ"
+           estimate_text = case_when(kind == "n" ~ sprintf("%d", as.integer(estimate)),
+                                     kind == "random" ~ formatC(estimate, digits = 3, format = "fg"),          # 3 significant digits: 0.00542, 0.953
+                                     TRUE ~ str_replace(sprintf("%.3f", round(estimate, 3) + 0), "^-", "$-$")),
+           SE = if_else(is.na(SE), "", sprintf("%.3f", SE)),
+           df = if_else(is.na(df), "", sprintf("%.1f", df)),
+           t = if_else(is.na(t), "", str_replace(sprintf("%.2f", round(t, 2) + 0), "^-", "$-$")),
+           stars = case_when(is.na(p) ~ "", p < .001 ~ "***", p < .01 ~ "**", p < .05 ~ "*", p < .1 ~ ".", TRUE ~ ""),
+           p_text = case_when(is.na(p) ~ "", p < .001 ~ "$<$.001", TRUE ~ sub("^0", "", sprintf("%.3f", p))),
+           p_text = if_else(stars == "", p_text, paste0(p_text, "\\textsuperscript{", stars, "}"))) %>%
+    arrange(factor(outcome, levels = table_outcomes), factor(position, levels = position_levels), factor(set, levels = unique(na.omit(set))), row_order)
+  
+  tables <- list()
+  for (unit_name in names(units)) {
+    unit <- units[[unit_name]]
+    for (set_label in names(feature_sets)) {
+      table_key  <- paste0(unit_name, "_model_", set_label)
+      table_name <- paste0(table_key, suffix)
+      table_rows <- term_rows %>%
+        filter(group == unit$group, position %in% unit$positions, outcome %in% feature_sets[[set_label]],
+               model_table_random_effects | kind != "random")
+      if (nrow(table_rows) == 0) next
+      
+      block_counts <- table(factor(table_rows$block, levels = unique(table_rows$block)))
+      block_index <- setNames(as.integer(block_counts), names(block_counts))
+      
+      latex <- table_rows %>%
+        select(Term = term_label, Estimate = estimate_text, SE, df, `$t$` = t, `$p$` = p_text) %>%
+        kable(format = "latex", booktabs = TRUE, longtable = TRUE, escape = FALSE, align = "lrrrrr", linesep = "",
+              caption = paste0(model_captions[[table_key]], if (version == "thirds") table_caption_thirds else ""),
+              label = table_name) %>%
+        kable_styling(latex_options = "repeat_header", font_size = 9) %>%
+        pack_rows(index = block_index, latex_gap_space = "0.5em")
+      note <- paste0(model_note(unit_name), if (version == "thirds" && unit$group != "consonant") table_note_thirds else "")
+      latex <- structure(paste0(latex, "\n\\par\\smallskip\n{\\footnotesize\\raggedright\\textit{Note.} ", note, "}\n"),
+                         format = "latex", class = "knitr_kable")
+      
+      tables[[table_name]] <- latex
+      cat(latex, file = file.path(table_dir, paste0(table_name, "_table.tex")))
+    }
+  }
+  tables
+}
+
+# the terms of ONE fitted model as rows: the fixed effects, the variance of each random intercept, the number of observations.
+# `summary` is kept when the models are slimmed (free_memory), so this works after the fitted models are gone.
+model_terms_of <- function(res) {
+  if (is.null(res$summary)) return(NULL)                                       # a model that failed has no summary
+  co <- as.data.frame(res$summary$coefficients)
+  fixed <- tibble(kind = "fixed", term = rownames(co), estimate = co$Estimate, SE = co$`Std. Error`, df = co$df, t = co$`t value`, p = co$`Pr(>|t|)`)
+  vc <- as.data.frame(res$summary$varcor)
+  random <- tibble(kind = "random", term = vc$grp, estimate = vc$vcov, SE = NA_real_, df = NA_real_, t = NA_real_, p = NA_real_)
+  bind_rows(fixed, random, tibble(kind = "n", term = "n", estimate = res$n_obs, SE = NA_real_, df = NA_real_, t = NA_real_, p = NA_real_)) %>%
+    arrange(factor(kind, levels = c("fixed", "random", "n")), match(term, c("participant", "phrase", "carrierphrase", "Residual"))) %>%   # participant, word, carrier phrase, residual
+    mutate(row_order = row_number(),
+           term_label = case_when(                                              # the names of the coefficients, as they are in the text
+             term == "(Intercept)" ~ "Intercept",
+             kind == "fixed" & str_detect(term, "^(interval_jw|Segment)") ~ paste0("Segment: ", str_remove(term, "^(interval_jw|Segment)")),
+             kind == "fixed" & str_detect(term, "^interval") ~ paste0("Vowel: ", str_remove(term, "^interval")),
+             term == "participant" ~ "Participant (variance)",
+             term == "phrase" ~ "Word (variance)",
+             term == "carrierphrase" ~ "Carrier phrase (variance)",
+             term == "Residual" ~ "Residual (variance)",
+             term == "n" ~ "Observations",
+             TRUE ~ term))
+}
+
+# a figure unit = one group of the comparison table and ONE position (NA for the consonants): the forest plots and box_and_forest figures are made per unit.
+figure_units <- bind_rows(
   tibble(name = "consonant", group = "consonant", position = NA_character_),
   expand_grid(group = c("other_vowel", "ized_vowel"), position = position_levels) %>% mutate(name = paste(group, position, sep = "_"))
 )
 
-# draws and saves the heat maps of the units in `units`. `orders` = the order of the segments on the axes of each group; a pair is always
-# written "earlier - later" in this order. Returns the plots when free_memory is FALSE.
-write_heatmaps <- function(pairs_df, units, orders, version = "full") {
-  suffix <- version_suffix[[version]]
-  pos_labels <- position_labels_by_version[[version]]
-  kept <- list()
-  
-  for (k in seq_len(nrow(units))) {
-    unit <- units[k, ]
-    heatmap_order <- orders[[unit$group]]
-    
-    # one row per pairwise comparison: the earlier segment (a) and the later one (b) of the pair in heatmap_order, and its direction and level
-    pair_summary <- pairs_df %>%
-      filter(group == unit$group, position %in% unit$position) %>%
-      mutate(contrast = str_remove_all(contrast, "[()]")) %>%                       # emmeans writes (j/w) - h; the brackets are dropped
-      separate(contrast, into = c("first", "second"), sep = " - ") %>%
-      mutate(flip = match(first, heatmap_order) > match(second, heatmap_order),     # TRUE when emmeans lists the later segment first: swap the pair
-             a = if_else(flip, second, first),
-             b = if_else(flip, first, second),
-             difference = if_else(flip, -estimate, estimate),                       # column segment (a) minus row segment (b): the sign flips with the pair
-             stars = case_when(p.value < .001 ~ "***", p.value < .01 ~ "**", p.value < .05 ~ "*", TRUE ~ "n.s."),
-             level = if_else(stars == "n.s.", "n.s.", paste(if_else(difference > 0, "higher", "lower"), stars)),
-             level = factor(level, levels = heat_levels))
-    
-    for (set_label in names(feature_sets)) {
-      outcomes <- feature_sets[[set_label]]
-      figure_name <- paste0(unit$name, "_heatmap_", set_label, suffix)
-      
-      # a triangle of tiles for each feature: the earlier segment of a pair on the x axis, the later one on the y axis
-      heat_data <- pair_summary %>%
-        filter(outcome %in% outcomes) %>%
-        mutate(outcome = factor(outcome, levels = outcomes),
-               col = factor(a, levels = heatmap_order),
-               row = factor(b, levels = rev(heatmap_order)),
-               level_value = unname(heat_values[as.character(level)]),
-               text_colour = unname(heat_text[as.character(level)]))
-      if (nrow(heat_data) == 0) next
-      
-      # The fill is the level's position on the colour bar (-3 ... 3) with fixed limits, so the bar always shows the whole range of seven
-      # colours, whichever of them occur in the figure; the tiles take exactly the colours of heat_fill.
-      p <- ggplot(heat_data, aes(x = col, y = row, fill = level_value)) +
-        geom_tile(colour = heat_tile_border, linewidth = 1) +
-        geom_text(aes(label = stars, colour = text_colour), size = 6, family = plot_font) +
-        scale_colour_identity() +
-        scale_fill_gradientn(colours = unname(heat_fill[rev(heat_levels)]),           # lower *** (-3) ... n.s. (0) ... higher *** (3)
-                             values = scales::rescale(-3:3), limits = c(-3, 3), breaks = -3:3,
-                             labels = unname(heat_labels[rev(heat_levels)]),
-                             name = heat_legend_title, guide = guide_colourbar()) +
-        facet_wrap(~ outcome, scales = "free", nrow = 1, labeller = labeller(outcome = outcome_labels)) +
-        labs(x = NULL, y = NULL, title = if (is.na(unit$position)) NULL else pos_labels[[unit$position]]) +
-        theme_minimal(base_size = 16, base_family = plot_font) +
-        theme(panel.grid = element_blank(),
-              plot.title = element_text(hjust = 0.5, size = 22),
-              strip.text = element_text(size = 18, face = "bold"),
-              axis.text = element_text(size = 16),
-              legend.title = element_text(size = 16),
-              legend.text = element_text(size = 14),
-              legend.key.height = unit(1.1, "cm"),                                  # the colour bar is 5 keys tall
-              legend.key.width = unit(0.9, "cm"))
-      
-      ggsave(filename = file.path(fig_dir, paste0(figure_name, ".pdf")), plot = p,
-             width = 4 * length(outcomes) + 3,                                      # 4 inches per plot, plus room for the legend
-             height = 5.5, device = cairo_pdf)
-      if (show_heatmaps) print(p)
-      if (!free_memory) kept[[figure_name]] <- p
-    }
-  }
-  kept
-}
-
 ## the forest plots ----------------------------------------------------------------------------------------------------
 # One row per pairwise comparison: the estimated difference with its 95% interval, sorted by the size of the difference (lowest at the
-# bottom). A filled dot and a solid bar = significant (Tukey-adjusted p < .05, as in the tables and heat maps); an open dot and a faded bar =
+# bottom), except for the groups in forest_fixed_order_groups, whose rows keep the order of segment_orders (the first pair at the top). A filled dot and a solid bar = significant (Tukey-adjusted p < .05, as in the tables); an open dot and a faded bar =
 # not significant. The interval is Tukey-adjusted too (the same adjustment as the p-values), so a bar that crosses the dashed zero line is
-# not significant. Each pair is written "earlier - later" in the heat-map order of its group, so the sign matches the heat maps.
+# not significant. Each pair is written "earlier - later" in the segment order of its group (see segment_orders).
+forest_fixed_order_groups <- "ized_vowel"    # groups whose rows are NOT sorted by the estimate: t - tˤ on top, then d - dˤ, then s - sˤ (segment_orders)
 forest_colors <- c("Not Significant" = "#d01c8b", "Significant" = "#4dac26")          # colours of the dot and the bar
 forest_shapes <- c("Not Significant" = 1, "Significant" = 16)                          # 16 = filled dot, 1 = open dot
 forest_faded_alpha <- 0.4                                                              # opacity of the not significant bars and dots (1 = fully opaque)
@@ -650,10 +669,14 @@ forest_legend_title <- "p < .05"
 forest_first_label  <- "A"                    # what the first segment of a pair is called in the header
 forest_second_label <- "B"
 forest_arrow        <- "↑"               # the arrow after A and B (an up arrow)
-forest_header_size  <- 6.5                    # size of the header text
+forest_header_size  <- 6.5                    # size of the header text (before forest_text_scale)
 forest_x_label <- paste0("Estimated Difference (", forest_first_label, " − ", forest_second_label, ")")
 forest_point_size <- 6
-forest_per_feature <- FALSE                  # FALSE = the features of feature_sets side by side in one figure (like the heat maps);
+# Every text size, the dots and the legend keys of the forest plots are multiplied by this. The sizes before the scale are those of the
+# distribution plots of section 5 (axis text 20, legend text 20); the forest figures are wider, so they need larger text to look the same on a page.
+# The left plot of the box_and_forest figures is scaled by it too, so the two plots match. 1 = the sizes of the distribution plots.
+forest_text_scale <- 1.3
+forest_per_feature <- FALSE                  # FALSE = the features of feature_sets side by side in one figure (like the tables);
 # TRUE = one figure for each feature
 show_forests <- TRUE                         # TRUE = each forest plot is also drawn in the plot window
 forest_group_titles <- c(consonant   = "Consonants",
@@ -662,10 +685,11 @@ forest_group_titles <- c(consonant   = "Consonants",
 
 # the drawing of one forest figure (the features in plot_data side by side). title = NULL leaves the title out.
 forest_plot <- function(plot_data, header_data, title = NULL) {
+  s <- forest_text_scale
   ggplot(plot_data, aes(x = estimate, y = y)) +
     geom_vline(xintercept = 0, linetype = "dashed", color = "gray50") +
-    geom_errorbar(aes(xmin = low, xmax = high, color = sig, alpha = sig), orientation = "y", width = 0.5, linewidth = 0.9) +
-    geom_point(aes(color = sig, shape = sig, alpha = sig), size = forest_point_size, stroke = 1.4) +
+    geom_errorbar(aes(xmin = low, xmax = high, color = sig, alpha = sig), orientation = "y", width = 0.5, linewidth = 0.9 * s) +
+    geom_point(aes(color = sig, shape = sig, alpha = sig), size = forest_point_size * s, stroke = 1.4) +
     scale_color_manual(values = forest_colors, name = forest_legend_title, drop = FALSE) +
     scale_shape_manual(values = forest_shapes, name = forest_legend_title, drop = FALSE) +
     scale_alpha_manual(values = c("Significant" = 1, "Not Significant" = forest_faded_alpha), name = forest_legend_title, drop = FALSE) +
@@ -673,11 +697,11 @@ forest_plot <- function(plot_data, header_data, title = NULL) {
     geom_blank(data = header_data, aes(x = x_low), inherit.aes = FALSE) +
     geom_blank(data = header_data, aes(x = x_high), inherit.aes = FALSE) +
     geom_text(data = header_data, aes(x = -Inf, y = n + 1, label = paste(forest_first_label, "−", forest_second_label)),
-              hjust = 1.08, size = forest_header_size, fontface = "bold", family = plot_font, inherit.aes = FALSE) +
+              hjust = 1.08, size = forest_header_size * s, fontface = "bold", family = plot_font, inherit.aes = FALSE) +
     geom_text(data = header_data, aes(x = -gap, y = n + 1, label = paste(forest_second_label, forest_arrow)),
-              hjust = 1, size = forest_header_size, family = plot_font, inherit.aes = FALSE) +
+              hjust = 1, size = forest_header_size * s, family = plot_font, inherit.aes = FALSE) +
     geom_text(data = header_data, aes(x = gap, y = n + 1, label = paste(forest_first_label, forest_arrow)),
-              hjust = 0, size = forest_header_size, family = plot_font, inherit.aes = FALSE) +
+              hjust = 0, size = forest_header_size * s, family = plot_font, inherit.aes = FALSE) +
     scale_y_discrete(labels = function(x) sub("^.*\\|", "", x), expand = expansion(add = c(0.6, 1.6))) +
     scale_x_continuous(n.breaks = 4) +
     coord_cartesian(clip = "off") +                                              # lets "A - B" sit outside the panel, above the row labels
@@ -686,16 +710,16 @@ forest_plot <- function(plot_data, header_data, title = NULL) {
     theme_minimal(base_family = plot_font) +
     theme(panel.grid.minor = element_blank(),
           legend.position = "bottom",
-          legend.title = element_text(size = 18),
-          legend.text  = element_text(size = 18),
-          legend.key.width = unit(2.5, "cm"),
-          legend.key.size  = unit(1.5, "cm"),
-          strip.text   = element_text(size = 20, face = "bold"),
-          axis.title.x = element_text(size = 20, margin = margin(t = 20)),
-          axis.text.x  = element_text(size = 18),
-          axis.text.y  = element_text(size = 20),
-          plot.title   = element_text(size = 22, face = "bold", hjust = 0.5)) +
-    guides(color = guide_legend(override.aes = list(size = forest_point_size, linewidth = 1.2)))      # the colour, shape and opacity keys are one merged legend
+          legend.title = element_text(size = 20 * s),
+          legend.text  = element_text(size = 20 * s),
+          legend.key.width = unit(2.5 * s, "cm"),
+          legend.key.size  = unit(1.5 * s, "cm"),
+          strip.text   = element_text(size = 20 * s, face = "bold"),
+          axis.title.x = element_text(size = 20 * s, margin = margin(t = 20)),
+          axis.text.x  = element_text(size = 20 * s),
+          axis.text.y  = element_text(size = 20 * s),
+          plot.title   = element_text(size = 24 * s, face = "bold", hjust = 0.5)) +
+    guides(color = guide_legend(override.aes = list(size = forest_point_size * s, linewidth = 1.2 * s)))      # the colour, shape and opacity keys are one merged legend
 }
 
 write_forests <- function(pairs_df, units, orders, version = "full") {
@@ -740,7 +764,8 @@ write_forests <- function(pairs_df, units, orders, version = "full") {
       plot_data <- pair_summary %>%
         filter(outcome %in% outcomes) %>%
         mutate(outcome = factor(outcome, levels = outcomes)) %>%
-        arrange(outcome, estimate) %>%
+        {if (unit$group %in% forest_fixed_order_groups) arrange(., outcome, desc(match(a, forest_order)), desc(match(b, forest_order)))   # the first pair at the top
+          else arrange(., outcome, estimate)} %>%
         mutate(y = factor(paste(outcome, contrast_label, sep = "|"), levels = unique(paste(outcome, contrast_label, sep = "|"))))
       if (nrow(plot_data) == 0) next
       n_rows <- max(count(plot_data, outcome)$n)
@@ -761,7 +786,7 @@ write_forests <- function(pairs_df, units, orders, version = "full") {
       p <- forest_plot(plot_data, header_data, title)
       
       ggsave(filename = file.path(fig_dir, paste0(figure_name, ".pdf")), plot = p,
-             width = 7 * length(outcomes) + 1, height = 3.5 + 0.45 * (n_rows + 2),    # 7 inches per feature; 0.45 inch per row, plus two rows for the header
+             width = 7 * length(outcomes) + 1, height = 3.5 + 0.45 * forest_text_scale * (n_rows + 2),    # 7 inches per feature; 0.45 inch per row (more with larger text), plus two rows for the header
              device = cairo_pdf)
       if (show_forests) print(p)
       if (!free_memory) kept[[figure_name]] <- p
@@ -777,15 +802,16 @@ write_forests <- function(pairs_df, units, orders, version = "full") {
   kept
 }
 
-## ---- 7. Consonant tables and heat maps -------------------------------------------------------------------------
+## ---- 7. Consonant tables and forest plots -------------------------------------------------------------------------
 consonant_pairs_long <- consonant_all_pairs %>%
   mutate(group = "consonant", position = NA_character_, set = NA_character_, contrast = as.character(contrast)) %>%
   select(all_of(pair_cols)) %>%
   as_tibble()
 consonant_latex <- write_pair_tables(consonant_pairs_long, table_units["consonant"])
-heatmaps <- write_heatmaps(consonant_pairs_long, filter(heatmap_units, group == "consonant"),
-                           orders = list(consonant = interval_orders$f0))        # the consonant order of the plots in section 5
-forests <- write_forests(consonant_pairs_long, filter(heatmap_units, group == "consonant"),
+consonant_terms <- map_dfr(table_outcomes, ~ model_terms_of(consonant_results[[.x]]) %>% mutate(outcome = .x)) %>%
+  mutate(group = "consonant", position = NA_character_, set = NA_character_)
+consonant_model_latex <- write_model_tables(consonant_terms, table_units["consonant"])
+forests <- write_forests(consonant_pairs_long, filter(figure_units, group == "consonant"),
                          orders = list(consonant = interval_orders$f0))
 
 ## ======================================================================================================
@@ -805,11 +831,10 @@ ized_targets <- list(
 other_targets <- c("ħ", "ʕ", "h", "ʔ", "w", "j")        # the first is the reference level for the Segment coefficients in summary()
 ized_vowels <- "a"                                       # the -ized models use only the vowel a
 
-# the right-hand side of the models. A pooled model (preceding and following together) also has vowel position as a fixed effect.
+# the right-hand side of the models (the preceding and the following vowels are always fit in separate models)
 random_terms <- "(1|participant) + (1|phrase) + (1|carrierphrase)"
-ized_rhs  <- function(pooled) paste(paste(c("Segment", if (pooled) "vowel_position"), collapse = " + "), random_terms, sep = " + ")
-other_rhs <- function(pooled) paste(paste(c("Segment", "interval", if (pooled) "vowel_position"), collapse = " + "), random_terms, sep = " + ")   # interval = the vowel a / i / u
-positions_for <- function(pos) if (pos == "all") vowel_positions else position_codes[[pos]]     # the vowel_position values of an analysis
+ized_rhs  <- paste("Segment", random_terms, sep = " + ")
+other_rhs <- paste("Segment", "interval", random_terms, sep = " + ")                 # interval = the vowel a / i / u
 
 # colours of the -ized categories
 segment_colors <- c("t" = "#fdb462", "tˤ" = "#d95f02",
@@ -836,8 +861,8 @@ other_plot_order  <- c("h", "j", "w", "ʕ", "ħ", "ʔ")       # the consonants o
 other_colors <- c("h" = "#1b9e77", "j" = "#d95f02", "w" = "#e6ab02",
                   "ʕ" = "#7570b3", "ħ" = "#e7298a", "ʔ" = "#66a61e")      # colours of the six consonants
 
-# the order of the segments on the heat-map axes of the vowel groups; a pair is always written "earlier - later" in this order
-heatmap_orders <- list(
+# the order of the segments of the vowel groups; a pair is always written "earlier - later" in this order
+segment_orders <- list(
   other_vowel = other_plot_order,                                               # the consonant order of the plots above
   ized_vowel  = unlist(ized_targets, use.names = FALSE)                         # t tˤ d dˤ s sˤ: each plain segment next to its pharyngealized partner
 )
@@ -852,6 +877,62 @@ distribution_layers <- if (other_plot_style == "half_violin") {
 }
 vowel_note <- paste0(if (length(other_plot_vowels) == 1) "Vowel: " else "Vowels: ", paste0("/", other_plot_vowels, "/", collapse = ", "))
 flip_plot <- other_plot_style == "half_violin" && other_plot_flip
+
+## ---- 8b. Summary table of the models (a plain list of the models that are run) ----------------------------------------
+# Like the consonant formula table (section 4), but for every group: one row per kind of model, with the dependent variable written as
+# "Acoustic Feature" (every feature has the same model). The rows are split as the analyses are: the segments that are fit, and for the
+# vowels the position. The formulas come from the objects that fit the models (consonant_rhs, ized_rhs, other_rhs) and the consonants from
+# the data each consonant model was fit on, so the table follows the models if they change. The models are the same for the full vowels and
+# the vowel thirds. The wording of the caption is in section 1b (summary_caption).
+model_summary_widths <- c("8.2cm", "4.2cm", "2.6cm")       # widths of the Model, Segments and Vowel Position columns (the text wraps inside them)
+formula_names <- c("\\binterval_jw\\b" = "Segment", "\\binterval\\b" = "Vowel", "\\bparticipant\\b" = "Participant",
+                   "\\bphrase\\b" = "Word", "\\bcarrierphrase\\b" = "Carrier phrase")        # name in the code = name in the table
+formula_text <- function(rhs) {
+  rhs <- str_replace_all(rhs, formula_names)
+  rhs <- str_replace_all(rhs, fixed("|"), " $\\mid$ ")                                          # LaTeX symbols for ~ and |
+  paste0("Acoustic Feature $\\sim$ ", rhs)
+}
+sets_text <- function(x) paste(x, collapse = ", ")
+
+# the features of the tables (table_outcomes: f0 is not in the summary), formants first
+summary_features <- unname(outcome_labels[table_outcomes])
+
+# the consonants in each consonant model (from its data); features fit to the same consonants share a row. A row that holds only some of
+# the features says which ones after the segments.
+consonant_rows <- tibble(feature = summary_features,
+                         segments = map_chr(table_outcomes, ~ sets_text(intersect(c("ħ", "ʕ", "h", "ʔ", "j/w"), consonants_in_model[[.x]])))) %>%
+  group_by(segments) %>%
+  summarise(feature = sets_text(feature), .groups = "drop") %>%
+  arrange(desc(str_detect(feature, "F1"))) %>%                       # the row with the formants on top
+  transmute(Group = "Pharyngeal, Laryngeal, and Approximant Groups",
+            Model = formula_text(consonant_rhs),
+            Segments = if_else(feature == sets_text(summary_features), segments, paste0(segments, " (", feature, " only)")),
+            Position = "--")
+
+# the preceding and the following vowels each get their own model (no position factor, no interaction)
+vowel_position_text <- sets_text(str_to_title(unname(vowel_positions)))        # "Preceding, Following"
+vowel_rows <- bind_rows(
+  tibble(Group = "Vowels Adjacent to Pharyngeal, Laryngeal, and Approximant Groups",
+         Model = formula_text(other_rhs), Segments = sets_text(other_targets), Position = vowel_position_text),
+  map_dfr(names(ized_targets), function(set_name) {
+    tibble(Group = "Vowels Adjacent to Plain and Pharyngealized Groups",
+           Model = formula_text(ized_rhs), Segments = sets_text(ized_targets[[set_name]]), Position = vowel_position_text)
+  })
+)
+
+model_summary <- bind_rows(consonant_rows, vowel_rows)
+print(model_summary, n = Inf, width = Inf)
+
+model_summary_latex <- model_summary %>%
+  select(Model, Segments, `Vowel Position` = Position) %>%
+  kable(format = "latex", booktabs = TRUE, escape = FALSE, align = "lll", linesep = "",
+        caption = summary_caption, label = "models_summary") %>%
+  column_spec(1, width = model_summary_widths[1]) %>%                          # long cells wrap inside these widths
+  column_spec(2, width = model_summary_widths[2]) %>%
+  column_spec(3, width = model_summary_widths[3]) %>%
+  pack_rows(index = table(factor(model_summary$Group, levels = unique(model_summary$Group))), bold = TRUE) %>%
+  kable_styling(latex_options = "hold_position", font_size = 9)
+cat(model_summary_latex, file = file.path(table_dir, "model_summary_table.tex"))
 
 ## ---- 9. Vowel functions --------------------------------------------------------------------------------------------
 ## data -----------------------------------------------------------------------------------------------------------------
@@ -872,18 +953,18 @@ load_vowel_data <- function(version) {
   d
 }
 
-# the data sets of the models: for each position (prec, fol, all = both) six -ized sets (t_ized_prec, ..., s_ized_all) and one other-target set
-# (other_prec, other_fol, other_all)
+# the data sets of the models: for each position (prec, fol) three -ized sets (t_ized_prec, ..., s_ized_fol) and one other-target set
+# (other_prec, other_fol)
 build_vowel_sets <- function(vowel_data) {
   ized <- list()
   other <- list()
   for (pos in names(position_codes)) {
     for (set_name in names(ized_targets)) {
       ized[[paste0(set_name, "_", pos)]] <- vowel_data %>%
-        filter(interval %in% ized_vowels, Segment %in% ized_targets[[set_name]], vowel_position %in% positions_for(pos))
+        filter(interval %in% ized_vowels, Segment %in% ized_targets[[set_name]], vowel_position == position_codes[[pos]])
     }
     other[[paste0("other_", pos)]] <- vowel_data %>%
-      filter(Segment %in% other_targets, vowel_position %in% positions_for(pos)) %>%
+      filter(Segment %in% other_targets, vowel_position == position_codes[[pos]]) %>%
       mutate(Segment = factor(Segment, levels = other_targets))
   }
   list(ized = ized, other = other)
@@ -915,9 +996,8 @@ fit_feature_models <- function(data, rhs, with_anova = FALSE) {
   out
 }
 
-is_pooled <- function(set_key) endsWith(set_key, "_all")
-fit_ized_models  <- function(sets) imap(sets, ~ fit_feature_models(.x, ized_rhs(is_pooled(.y))))
-fit_other_models <- function(sets) imap(sets, ~ fit_feature_models(.x, other_rhs(is_pooled(.y)), with_anova = TRUE))
+fit_ized_models  <- function(sets) map(sets, ~ fit_feature_models(.x, ized_rhs))
+fit_other_models <- function(sets) map(sets, ~ fit_feature_models(.x, other_rhs, with_anova = TRUE))
 
 # the comparisons of every model in one table, and the same tidied for reading (Tukey-adjusted within each model, not across models)
 all_pairs_of <- function(results) map_dfr(results, function(s) map_dfr(s, ~ .x$pairs, .id = "model"), .id = "set")
@@ -941,7 +1021,7 @@ failed_models_of <- function(results) {
   }, .id = "set")
 }
 
-# the overall tests of every other-target model: one row per data set x feature x term (Segment, interval, vowel_position)
+# the overall tests of every other-target model: one row per data set x feature x term (Segment, interval)
 other_effects_of <- function(results) {
   map_dfr(results, function(s) {
     map_dfr(s, function(m) {
@@ -977,6 +1057,26 @@ collect_vowel_pairs <- function(ized_results, other_results) {
   ) %>%
     select(all_of(pair_cols)) %>%
     as_tibble()
+}
+
+# the terms of every vowel model in one table (as collect_vowel_pairs does for the comparisons)
+collect_vowel_terms <- function(ized_results, other_results) {
+  bind_rows(
+    map_dfr(names(position_codes), function(pos) {
+      map_dfr(table_outcomes, function(outcome) {
+        model_terms_of(other_results[[paste0("other_", pos)]][[outcome]]) %>%
+          mutate(group = "other_vowel", position = position_codes[[pos]], set = NA_character_, outcome = outcome)
+      })
+    }),
+    map_dfr(names(ized_targets), function(set_name) {
+      map_dfr(names(position_codes), function(pos) {
+        map_dfr(table_outcomes, function(outcome) {
+          model_terms_of(ized_results[[paste0(set_name, "_", pos)]][[outcome]]) %>%
+            mutate(group = "ized_vowel", position = position_codes[[pos]], set = set_name, outcome = outcome)
+        })
+      })
+    })
+  ) %>% as_tibble()
 }
 
 ## figures: -ized -------------------------------------------------------------------------------------------------------
@@ -1057,7 +1157,7 @@ plot_ized_paired <- function(fig, ann_df, feature, subtitle) {
 
 # F1 and F2 box plots in one figure: one row per feature (F1 on top, F2 below), one column per pair (t, d, s), for ONE position
 ized_f1f2_features  <- c("F1", "F2")                       # the rows, top to bottom
-ized_f1f2_positions <- c("prec", "fol")                    # one figure for each: preceding and following (add "all" for the pooled vowels)
+ized_f1f2_positions <- c("prec", "fol")                    # one figure for each: preceding and following
 plot_ized_f1f2 <- function(tokens, ann_df, subtitle) {
   ggplot(tokens, aes(x = Segment, y = value, fill = Segment)) +
     geom_boxplot(width = 0.55, outlier.shape = NA, alpha = 0.85) +
@@ -1074,7 +1174,7 @@ write_ized_figures <- function(ized_results, version) {
   suffix <- version_suffix[[version]]
   pos_labels <- position_labels_by_version[[version]]
   audit <- list()
-  for (pos in names(position_codes)) {
+  for (pos in names(vowel_positions)) {
     subtitle <- pos_labels[[position_codes[[pos]]]]
     for (feature in model_specs$name) {
       fig <- ized_figure_data(ized_results, feature, pos)
@@ -1151,7 +1251,7 @@ other_grids <- list(other_F1_F2_grid         = c("F1", "F2"),
 write_other_figures <- function(other_results, version) {
   suffix <- version_suffix[[version]]
   pos_labels <- position_labels_by_version[[version]]
-  for (pos in names(position_codes)) {
+  for (pos in names(vowel_positions)) {
     pos_name <- position_codes[[pos]]
     subtitle <- paste(pos_labels[[pos_name]], vowel_note, sep = " | ")
     plots <- list()
@@ -1177,7 +1277,7 @@ write_other_figures <- function(other_results, version) {
 }
 
 ## ---- 10. Run every vowel version ----------------------------------------------------------------------------------
-# One pass per version in run_vowel_versions: load -> data sets -> models -> figures -> tables and heat maps. The finished version is kept in
+# One pass per version in run_vowel_versions: load -> data sets -> models -> figures -> tables and forest plots. The finished version is kept in
 # vowel_runs[[version]] (e.g. vowel_runs$thirds$ized_results$s_ized_prec$CPP$summary). With free_memory = TRUE the data and the fitted models
 # of a finished version are released first (see slim_model above).
 vowel_runs <- list()
@@ -1231,12 +1331,13 @@ for (version in run_vowel_versions) {
   print(run$panel_check, n = Inf)
   write_other_figures(run$other_results, version)
   
-  # LaTeX tables and heat maps of all pairwise comparisons
+  # LaTeX tables and forest plots of all pairwise comparisons
   run$comparison_pairs <- collect_vowel_pairs(run$ized_results, run$other_results)
   print(count(run$comparison_pairs, group, position, outcome), n = Inf)            # a check: how many comparisons each block holds (15, 10, 1 ...)
   run$latex <- write_pair_tables(run$comparison_pairs, table_units[names(table_units) != "consonant"], version)
-  run$heatmaps <- write_heatmaps(run$comparison_pairs, filter(heatmap_units, group != "consonant"), heatmap_orders, version)
-  run$forests <- write_forests(run$comparison_pairs, filter(heatmap_units, group != "consonant"), heatmap_orders, version)
+  run$model_terms <- collect_vowel_terms(run$ized_results, run$other_results)                # the output of every model, for the model tables
+  run$model_latex <- write_model_tables(run$model_terms, table_units[names(table_units) != "consonant"], version)
+  run$forests <- write_forests(run$comparison_pairs, filter(figure_units, group != "consonant"), segment_orders, version)
   
   # keep the version; the fitted models and data copies go when free_memory is TRUE
   run$ized_results  <- map(run$ized_results,  ~ map(.x, slim_model))
@@ -1244,6 +1345,18 @@ for (version in run_vowel_versions) {
   vowel_runs[[version]] <- run
   release(run, audit)
 }
+
+# The vowel models, to look at the same way as consonant_results (consonant_results$F1$summary): one list per vowel version, then the data
+# set (the position, and for the -ized targets the pair), then the feature. Each model holds $summary (the lmer summary), $pairs (its
+# pairwise comparisons, sorted by p), $pairs_emm (the same in emmeans order), $n_obs and, for the other targets, $anova (the overall tests).
+# A model that failed holds $error instead. $model, $emmeans and $data are only there when free_memory is FALSE (section 1).
+ized_results  <- map(vowel_runs, "ized_results")     # ized_results$full$t_ized_prec$F1$summary     (sets: t_ized / d_ized / s_ized + _prec / _fol)
+other_results <- map(vowel_runs, "other_results")    # other_results$thirds$other_fol$CPP$summary   (sets: other_prec / other_fol)
+vowel_pairs       <- map(vowel_runs, "comparison_pairs")   # every pairwise comparison of a version in one table: vowel_pairs$full
+vowel_model_terms <- map(vowel_runs, "model_terms")        # the coefficients, random-effect variances and N of every model: vowel_model_terms$full
+# ized_results$full$t_ized_prec$F1$summary                 # the model summary of one model
+# other_results$full$other_prec$CPP$pairs                  # its 15 pairwise comparisons
+# other_results$full$other_prec$CPP$anova                  # the overall tests of Segment and Vowel
 # vowel_runs$full$other_results$other_prec$CPP$pairs       # the 15 comparisons of one model
 # vowel_runs$thirds$comparison_pairs                       # every comparison of a version in one table
 ## ---- 11. box_and_forest: the distributions (left) next to the forest plot (right), feature by feature ----------------------------
@@ -1251,8 +1364,8 @@ for (version in run_vowel_versions) {
 # (make_box_and_forest, at the top), and this section only arranges them. For every feature the distribution plot of the means is on the
 # left and the forest plot of the estimated differences on the right. One figure per group: the consonants, the vowels next to the other
 # targets (ħ ʕ h ʔ w j), and the vowels next to the -ized targets (t tˤ d dˤ s sˤ); each of the vowel groups for the preceding, the
-# following and the pooled vowels, in every vowel version run above (the thirds files end in _thirds).
-# File names: <unit>_box_and_forest_<feature>[_thirds].pdf, e.g. consonant_box_and_forest_F1.pdf, ized_vowel_pooled_box_and_forest_CPP_thirds.pdf
+# following vowels, in every vowel version run above (the thirds files end in _thirds).
+# File names: <unit>_box_and_forest_<feature>[_thirds].pdf, e.g. consonant_box_and_forest_F1.pdf, ized_vowel_following_box_and_forest_CPP_thirds.pdf
 box_forest_features        <- table_outcomes      # the features drawn, top to bottom (the forest plots have no f0 unless table_outcomes has it)
 box_forest_per_feature     <- TRUE                # TRUE = one figure per feature (violin + forest); FALSE = one figure per group with every feature in it
 box_forest_pairs_per_row   <- 2                   # how many violin + forest pairs sit next to each other in a row (1 = one feature per row)
@@ -1273,9 +1386,12 @@ box_forest_caption_size    <- 16                  # text size of the caption
 tidy_left_plot <- function(p, group, feature) {
   p <- p + theme(legend.position = "none") +
     labs(title = unname(outcome_labels[feature]), subtitle = NULL) +       # the feature name above the distributions, as above the forest plot
-    theme(plot.title = element_text(size = 20, face = "bold", hjust = 0.5, family = plot_font))
+    theme(plot.title = element_text(size = 20 * forest_text_scale, face = "bold", hjust = 0.5, family = plot_font),
+          axis.text = element_text(size = 20 * forest_text_scale), axis.title = element_text(size = 20 * forest_text_scale),
+          axis.text.x = element_text(size = 20 * forest_text_scale), axis.title.x = element_text(size = 20 * forest_text_scale, margin = margin(t = 10)),
+          strip.text = element_text(size = 18 * forest_text_scale))
   if (group == "consonant") {          # the consonant plots (section 5) have no category labels (their legend names the consonants): write them on the axis
-    p <- p + theme(axis.text.y = element_text(size = 20, family = plot_font), axis.ticks.y = element_blank())
+    p <- p + theme(axis.text.y = element_text(size = 20 * forest_text_scale, family = plot_font), axis.ticks.y = element_blank())
   }
   p
 }
@@ -1285,7 +1401,8 @@ tidy_left_plot <- function(p, group, feature) {
 tidy_forest_plot <- function(p, feature) {
   p + labs(title = unname(outcome_labels[feature])) +
     theme(strip.text = element_blank(), strip.background = element_blank(),
-          plot.title = element_text(size = 20, face = "bold", hjust = 0.5, family = plot_font),
+          plot.title = element_text(size = 20 * forest_text_scale, face = "bold", hjust = 0.5, family = plot_font),
+          legend.key.width = unit(1.5 * forest_text_scale, "cm"),          # shorter legend keys, so the legend fits under the narrower plot
           plot.margin = margin(10, 35, 10, 10))                  # some room before the next pair
 }
 
@@ -1301,12 +1418,13 @@ compose_box_forest <- function(pair_list, title, caption) {
   
   # row heights (inches): the forest plots need about 0.4 inch per comparison (plus two rows for the header line)
   row_of_pair <- ceiling(seq_along(pair_list) / n_across)
-  row_heights <- tapply(n_comparisons, row_of_pair, function(n) 2.8 + 0.4 * (max(n) + 2))
+  row_heights <- tapply(n_comparisons, row_of_pair, function(n) 2.8 + 0.4 * forest_text_scale * (max(n) + 2))
   
   fig <- patchwork::wrap_plots(cells, ncol = 2 * n_across, widths = rep(box_forest_widths, n_across), heights = as.numeric(row_heights)) +
     patchwork::plot_annotation(
       title = title,
-      tag_levels = if (box_forest_number_plots) list(paste0(seq_len(2 * length(pair_list)), ")")),      # 1) 2) ... in reading order caption = if (!is.null(caption)) stringr::str_wrap(caption, box_forest_caption_width),
+      tag_levels = if (box_forest_number_plots) list(paste0(seq_len(2 * length(pair_list)), ")")),      # 1) 2) ... in reading order
+      caption = if (!is.null(caption)) stringr::str_wrap(caption, box_forest_caption_width),
       theme = theme(plot.title = element_text(size = 26, face = "bold", hjust = 0.5, family = plot_font),
                     plot.caption = element_text(size = box_forest_caption_size, hjust = 0, family = plot_font, lineheight = 1.1,
                                                 margin = margin(t = 14)))) &
@@ -1350,9 +1468,9 @@ write_box_and_forest <- function(units, version = "full") {
 }
 
 if (make_box_and_forest) {
-  write_box_and_forest(filter(heatmap_units, group == "consonant"), "full")                 # the consonants (one version)
+  write_box_and_forest(filter(figure_units, group == "consonant"), "full")                 # the consonants (one version)
   for (version in run_vowel_versions) {                                                     # the vowel groups, once per vowel version
-    write_box_and_forest(filter(heatmap_units, group != "consonant"), version)
+    write_box_and_forest(filter(figure_units, group != "consonant"), version)
   }
   release(bf_store)
 }

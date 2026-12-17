@@ -1312,7 +1312,7 @@ vowel_phrase_counts <- vowel_units %>%
 cat("\n--- Unique phrases per vowel ---\n"); print(vowel_phrase_counts)
 vowel_phrase_table_latex <- vowel_phrase_counts %>%
   kable(format = "latex", booktabs = TRUE, align = "lcc", linesep = "",
-        caption = "Number of unique phrases with each vowel before (Preceding) and after (Following) a target segment.", label = "vowels_per_label") %>%
+        caption = "Total number of possible vowels in preceding and following positions. Labels are phonemic and contain both short and long vowels of MSA.", label = "vowels_per_label") %>%
   kable_styling(latex_options = "hold_position", font_size = 9)
 cat(vowel_phrase_table_latex, file = file.path(table_dir_cleaning, "vowels_per_label_table.tex"))
 
@@ -1331,7 +1331,7 @@ cat("\n--- Unique phrases per target and vowel ---\n"); print(vowel_by_target, n
 vowel_by_target_latex <- vowel_by_target %>%
   kable(format = "latex", booktabs = TRUE, align = "lcccccc", linesep = "",
         col.names = c("Target", rep(c("Preceding", "Following"), length(vowel_levels))),
-        caption = "Number of unique phrases with each vowel before (Preceding) and after (Following) each target segment.", label = "vowels_by_target") %>%
+        caption = "Number of vowels preceding and following a target segment. Labels are phonemic and contain both short and long vowels of MSA.", label = "vowels_by_target") %>%
   add_header_above(c(" " = 1, setNames(rep(2, length(vowel_levels)), paste0("/", vowel_levels, "/")))) %>%
   kable_styling(latex_options = "hold_position", font_size = 9)
 cat(vowel_by_target_latex, file = file.path(table_dir_cleaning, "vowels_by_target_table.tex"))
@@ -1345,7 +1345,7 @@ vowel_trial_table <- vowel_units %>%
 cat("\n--- Trials per vowel ---\n"); print(vowel_trial_table)
 vowel_trial_latex <- vowel_trial_table %>%
   kable(format = "latex", booktabs = TRUE, align = "lc", linesep = "",
-        caption = "Number of trials with each vowel next to a target segment.", label = "vowel_trials") %>%
+        caption = "Total number of tokens per adjacent vowel included in LME models.", label = "vowel_trials") %>%
   kable_styling(latex_options = "hold_position", font_size = 9)
 cat(vowel_trial_latex, file = file.path(table_dir_cleaning, "vowel_trials_table.tex"))
 
@@ -1358,7 +1358,7 @@ target_trial_table <- target_tokens %>%
 cat("\n--- Trials per target ---\n"); print(target_trial_table, n = Inf)
 target_trial_latex <- target_trial_table %>%
   kable(format = "latex", booktabs = TRUE, align = "lc", linesep = "",
-        caption = "Number of trials for each target segment.", label = "target_trials") %>%
+        caption = "Total number of tokens per target segment included in LME models.", label = "target_trials") %>%
   kable_styling(latex_options = "hold_position", font_size = 9)
 cat(target_trial_latex, file = file.path(table_dir_cleaning, "target_trials_table.tex"))
 release(vowel_trials, vowel_units)
