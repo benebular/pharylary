@@ -11,6 +11,10 @@
 #                            "thirds" (the last third of the preceding vowel, the first third of the following one). Both go through
 #                            exactly the same code. Each version gets models for the vowels before the target and for the vowels after the target
 #                            (analysed separately), for the other targets (ħ ʕ h ʔ w j) and for the -ized pairs (s/sˤ, t/tˤ, d/dˤ).
+#                            Only the vowel /a/ is analysed (analysis_vowel, section 8): the other vowels are filtered out when the data are loaded.
+#                            The vowels next to the other targets are analysed like the consonants: the same Consonant label (w and j merged
+#                            into j/w, the reference level) and the same model. For F1 and F2, w and j are left out of both (drop_consonants,
+#                            section 3), so those have only ħ ʕ h ʔ (reference h); Residual H1*, CPP, SoE and F0 keep j/w.
 #   11. box_and_forest       (at the end) every feature's distribution plot (left) next to its forest plot (right), for the consonants, the vowels next
 #                            to the other targets and the vowels next to the -ized targets; built from the plots made above, nothing is refitted
 #
@@ -21,8 +25,8 @@
 #   distribution figures only).  <set> = formants (F1 and F2 side by side) or other (H1res, CPP and SoE side by side).
 #   Every VOWEL file is written twice: once for the whole vowel (the name as written below) and once for the vowel thirds (_thirds added
 #   just before the ending: F1_preceding_thirds.pdf, other_vowel_pairs_formants_thirds_table.tex). The consonants are written once.
-#   "Means" below = the token values the model used (flagged outliers removed): z-scored for the consonants, normalized F1 / F2 and
-#   log CPP / SoE for the vowels.
+#   "Means" below = the token values the model used (flagged outliers removed), as plotted: the z-scored values (normalized F1 / F2 for the
+#   formants), for the consonants and the vowels. The models are fit to the same values, so estimates and plots are in standard deviations.
 #
 #   CONSONANTS (ħ ʕ h ʔ j/w)
 #     resH1.tif CPP.tif soe.tif F1.tif F2.tif f0.tif          one half violin + box plot per feature, a bar per consonant (working directory)
@@ -132,15 +136,17 @@ exclude_participants <- character()                                  # e.g. c("S
 exclude_phrases      <- numeric()                                    # words dropped for everyone, e.g. c(130)
 exclude_trials       <- tibble(participant = character(), phrase = numeric())      # one word of one participant, e.g. tibble(participant = "SD0013", phrase = 130)
 
-# one row per feature: the outcome column and the column that flags its outliers (every model below uses this list)
+# one row per feature: the outcome column and the column that flags its outliers (every model, plot and table below uses this list).
+# The outcomes are the z-scored values (z-scored within each participant in the cleaning script; F1 and F2 are the normalized formants), so
+# the estimates and the plots are on the same scale: standard deviations.
 model_specs <- tribble(
-  ~name,   ~response,      ~flag,
-  "f0",    "strF0_mean",   "strF0_mean_z_outlier",
-  "CPP",   "CPP_mean_log", "CPP_mean_log_z_outlier",
-  "soe",   "soe_mean_log", "soe_mean_log_z_outlier",
-  "F1",    "F1n_mean",     "formant_outlier",
-  "F2",    "F2n_mean",     "formant_outlier",
-  "H1res", "H1res_mean",   "H1res_mean_z_outlier"
+  ~name,   ~response,        ~flag,
+  "f0",    "strF0_mean_z",   "strF0_mean_z_outlier",
+  "CPP",   "CPP_mean_log_z", "CPP_mean_log_z_outlier",
+  "soe",   "soe_mean_log_z", "soe_mean_log_z_outlier",
+  "F1",    "F1n_mean",       "formant_outlier",
+  "F2",    "F2n_mean",       "formant_outlier",
+  "H1res", "H1res_mean_z",   "H1res_mean_z_outlier"
 )
 outcome_labels <- c(f0 = "F0", CPP = "CPP", soe = "SoE", F1 = "F1", F2 = "F2", H1res = "Residual H1*")
 
@@ -194,7 +200,7 @@ table_note_thirds    <- " The vowel values are means over the last third of the 
 ## notes under the pairwise-comparison tables (one per unit)
 table_notes <- c(
   consonant   = "Estimates are the first segment minus the second. The $p$-values are Tukey-adjusted within each model.",
-  other_vowel = "Estimates are the first segment minus the second, averaged over the vowels of the model. The $p$-values are Tukey-adjusted within each model (one model per feature and vowel position).",
+  other_vowel = "Estimates are the first segment minus the second (vowel /a/). The $p$-values are Tukey-adjusted within each model (one model per feature and vowel position). w and j are merged into j/w, except for F1 and F2, which leave them out.",
   ized_vowel  = "Estimates are the first segment minus the second. Each pair was tested in its own model (one per feature and vowel position, vowel /a/), so the $p$-values are not adjusted across pairs."
 )
 
@@ -202,7 +208,7 @@ table_notes <- c(
 ## stands for), e.g. "Segment: j/w", so it always matches the models.
 model_notes <- c(
   consonant   = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature.",
-  other_vowel = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature and vowel position.",
+  other_vowel = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature and vowel position (vowel /a/). w and j are merged into j/w, except for F1 and F2, which leave them out.",
   ized_vowel  = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature, vowel position and pair (vowel /a/)."
 )
 
@@ -238,12 +244,13 @@ consonant_data <- prepare_units(read.csv(file.path(data_dir, "pharylary_subset_m
 ## ======================================================================================================
 
 ## ---- 3. Consonant models -----------------------------------------------------------------------------------
-# interval = the consonant (ħ ʕ h ʔ w j). interval_jw is the same label with w and j merged into j/w (the reference level, a sonorant);
-# the models and plots use interval_jw. interval stays as it is so that w and j can be left out of a model (drop_consonants).
+# interval = the consonant as labelled (ħ ʕ h ʔ w j). Consonant is the label the models and plots use: the same, but with w and j merged into
+# j/w (the reference level, a sonorant) for the features that keep them. For F1 and F2 w and j are left out (drop_consonants below), so their
+# models only have ħ ʕ h ʔ. interval stays as it is so that w and j can be left out of a model.
 consonant_data <- consonant_data %>%
-  mutate(interval_jw = if_else(interval %in% c("j", "w"), "j/w", interval),
-         interval_jw = relevel(factor(interval_jw), ref = "j/w"))
-print(count(consonant_data, interval, interval_jw))                      # how the labels map: w and j both become j/w
+  mutate(Consonant = if_else(interval %in% c("j", "w"), "j/w", interval),
+         Consonant = relevel(factor(Consonant), ref = "j/w"))
+print(count(consonant_data, interval, Consonant))                        # how the labels map: w and j both become j/w
 
 # consonants left out of a model and of its plot, by feature (a feature that is not listed keeps all of them)
 drop_consonants <- list(
@@ -252,21 +259,23 @@ drop_consonants <- list(
 )
 
 # the right-hand side of every consonant model (also used by the formula table in section 4)
-consonant_rhs <- "interval_jw + (1|participant) + (1|phrase) + (1|carrierphrase)"
+consonant_rhs <- "Consonant + (1|participant) + (1|phrase) + (1|carrierphrase)"
 
 consonant_results <- list()
 for (i in seq_len(nrow(model_specs))) {
   spec <- model_specs[i, ]
   
   # flagged outliers removed (z-score flags are "OK" or "outlier"; formant_outlier is "outlier" or NA), and the consonants this feature leaves out
+  # (and rows with no value: a consonant with no values for the feature then drops out of the model, the comparisons and the forest plot)
   dat <- consonant_data %>%
     filter(is.na(.data[[spec$flag]]) | .data[[spec$flag]] != "outlier",
+           !is.na(.data[[spec$response]]),
            !interval %in% drop_consonants[[spec$name]]) %>%
     droplevels()
   
   f <- as.formula(paste(spec$response, "~", consonant_rhs))
   mod <- eval(bquote(lmer(.(f), data = dat)))                    # .(f) puts the formula itself in the call, so summary() prints it
-  emms <- emmeans(mod, ~ interval_jw, lmer.df = "satterthwaite", data = dat)       # all pairwise comparisons are Tukey-adjusted within the model
+  emms <- emmeans(mod, ~ Consonant, lmer.df = "satterthwaite", data = dat)       # all pairwise comparisons are Tukey-adjusted within the model
   
   consonant_results[[spec$name]] <- list(model = mod,
                                          summary = summary(mod, correlation = FALSE),
@@ -276,7 +285,7 @@ for (i in seq_len(nrow(model_specs))) {
                                          data = dat)
 }
 # the consonants each model was fit on (kept now: the model data is dropped from consonant_results in section 5 to free memory; used by the table in section 8b)
-consonants_in_model <- map(consonant_results, ~ levels(.x$data$interval_jw))
+consonants_in_model <- map(consonant_results, ~ levels(.x$data$Consonant))
 # consonant_results$F1$summary         # the model summary of one feature
 # consonant_results$F1$pairs           # its pairwise comparisons
 
@@ -301,7 +310,7 @@ print(consonant_pairs_table, n = Inf)             # View(consonant_pairs_table) 
 # formulas of the consonant models (outcome ~ factor + random effects) and the consonants each model leaves out, as a small LaTeX table
 readable_names <- c(                       # name in the code = name in the table (replaced in this order; \\b = whole word only)
   setNames(unname(outcome_labels[model_specs$name]), model_specs$response),
-  "interval_jw" = "Segment",
+  "Consonant" = "Segment",
   "\\bparticipant\\b" = "Participant",
   "\\bphrase\\b" = "Word",
   "carrierphrase" = "Carrier phrase"
@@ -325,7 +334,8 @@ cat(model_formulas_latex, file = file.path(table_dir, "consonant_model_formulas_
 
 ## ---- 5. Consonant distribution plots (half violin + box plot) -----------------------------------------------------
 # One plot per feature: half violin + box plot of the z-scored token values, one per consonant. The data are the rows the model used
-# (same outlier flags, same consonants left out).
+# (consonant_results[[feature]]$data: same outlier flags, same consonants left out, rows with no value removed) and the same column:
+# model_specs$response, the z-scored value, is both what the model is fit to and what the plot shows.
 
 interval_colors <- c(
   "ħ"   = "#e7298a",
@@ -345,18 +355,18 @@ interval_orders <- list(
   f0    = c("h", "j/w", "ʕ", "ħ", "ʔ")
 )
 
-# One row per plot: the column that is plotted, its labels, the legend position, text sizes and the file name
-# (the outlier flag comes from model_specs and the left-out consonants from drop_consonants, so a plot always matches its model)
+# One row per plot: its labels, the legend position, text sizes and the file name
+# (the plotted column and the outlier flag come from model_specs and the left-out consonants from drop_consonants, so a plot always matches its model)
 plot_specs <- tribble(
-  ~name,   ~y_col,           ~y_label,                  ~title,                        ~legend, ~title_size, ~xlab_size, ~file,
-  "H1res", "H1res_mean_z",   "Normalized Residual H1*", "Residual H1*",                "none",  34,          20,         "resH1.tif",
-  "CPP",   "CPP_mean_log_z", "Normalized CPP",          "CPP",                         "none",  34,          20,         "CPP.tif",
-  "soe",   "soe_mean_log_z", "Normalized SoE",          "SoE",                         "none",  34,          20,         "soe.tif",
-  "F1",    "F1n_mean",       "Normalized F1",           "F1",                          "none",  34,          20,         "F1.tif",
-  "F2",    "F2n_mean",       "Normalized F2",           "F2",                          "none",  34,          20,         "F2.tif",
-  "f0",    "strF0_mean_z",   "Normalized f0",           "Fundamental Frequency (f0)",  "left",  34,          20,         "f0.tif"
+  ~name,   ~y_label,                  ~title,                        ~legend, ~title_size, ~xlab_size, ~file,
+  "H1res", "Normalized Residual H1*", "Residual H1*",                "none",  34,          20,         "resH1.tif",
+  "CPP",   "Normalized CPP",          "CPP",                         "none",  34,          20,         "CPP.tif",
+  "soe",   "Normalized SoE",          "SoE",                         "none",  34,          20,         "soe.tif",
+  "F1",    "Normalized F1",           "F1",                          "none",  34,          20,         "F1.tif",
+  "F2",    "Normalized F2",           "F2",                          "none",  34,          20,         "F2.tif",
+  "f0",    "Normalized f0",           "Fundamental Frequency (f0)",  "left",  34,          20,         "f0.tif"
 ) %>%
-  left_join(select(model_specs, name, flag), by = "name")
+  left_join(select(model_specs, name, response, flag), by = "name")
 
 consonant_plots <- list()
 for (i in seq_len(nrow(plot_specs))) {
@@ -364,11 +374,9 @@ for (i in seq_len(nrow(plot_specs))) {
   plot_order <- interval_orders[[spec$name]]
   
   # `interval_plot` is the consonant (in plot order) and `value` the plotted column
-  plot_data <- consonant_data %>%
-    filter(is.na(.data[[spec$flag]]) | .data[[spec$flag]] != "outlier",
-           !interval %in% drop_consonants[[spec$name]]) %>%
-    transmute(interval_plot = factor(interval_jw, levels = plot_order),
-              value = .data[[spec$y_col]])
+  plot_data <- consonant_results[[spec$name]]$data %>%
+    transmute(interval_plot = factor(Consonant, levels = plot_order),
+              value = .data[[spec$response]])
   legend_data <- tibble(interval_plot = factor(plot_order, levels = plot_order))      # for the legend squares
   
   p <- ggplot(plot_data, aes(x = interval_plot, y = value, fill = interval_plot)) +
@@ -567,7 +575,10 @@ model_note <- function(unit_name) {                 # a function, so that other_
                         refs <- map_chr(table_outcomes, ~ consonants_in_model[[.x]][1])
                         paste0("Segment: ", paste(map_chr(unique(refs), ~ paste0(.x, " for ", paste(outcome_labels[table_outcomes[refs == .x]], collapse = ", "))), collapse = "; "))
                       },
-                      other_vowel = paste0("Segment: ", other_targets[1], "; Vowel: a"),
+                      other_vowel = {                                                   # the reference of each feature, as for the consonants
+                        refs <- map_chr(table_outcomes, ~ other_levels_for(.x)[1])
+                        paste0("Segment: ", paste(map_chr(unique(refs), ~ paste0(.x, " for ", paste(outcome_labels[table_outcomes[refs == .x]], collapse = ", "))), collapse = "; "))
+                      },
                       ized_vowel  = "Segment: the plain target of each pair"
   )
   str_replace(model_notes[[unit_name]], fixed("{reference}"), reference)
@@ -638,7 +649,7 @@ model_terms_of <- function(res) {
     mutate(row_order = row_number(),
            term_label = case_when(                                              # the names of the coefficients, as they are in the text
              term == "(Intercept)" ~ "Intercept",
-             kind == "fixed" & str_detect(term, "^(interval_jw|Segment)") ~ paste0("Segment: ", str_remove(term, "^(interval_jw|Segment)")),
+             kind == "fixed" & str_detect(term, "^(Consonant|Segment)") ~ paste0("Segment: ", str_remove(term, "^(Consonant|Segment)")),
              kind == "fixed" & str_detect(term, "^interval") ~ paste0("Vowel: ", str_remove(term, "^interval")),
              term == "participant" ~ "Participant (variance)",
              term == "phrase" ~ "Word (variance)",
@@ -680,7 +691,7 @@ forest_per_feature <- FALSE                  # FALSE = the features of feature_s
 # TRUE = one figure for each feature
 show_forests <- TRUE                         # TRUE = each forest plot is also drawn in the plot window
 forest_group_titles <- c(consonant   = "Consonants",
-                         other_vowel = "Vowels Next to the Other Targets (ħ ʕ h ʔ w j)",
+                         other_vowel = "Vowels Next to the Other Targets",
                          ized_vowel  = "Vowels Next to Plain and Pharyngealized Targets")
 
 # the drawing of one forest figure (the features in plot_data side by side). title = NULL leaves the title out.
@@ -819,7 +830,7 @@ forests <- write_forests(consonant_pairs_long, filter(figure_units, group == "co
 ## ======================================================================================================
 
 ## ---- 8. Vowel settings -------------------------------------------------------------------------------------------
-# vowel labels reduced to a / i / u (length marks ignored); any other vowel (the diphthongs aɪ and aʊ, e ...) is dropped
+# vowel labels reduced to a / i / u (length marks ignored); any other vowel (the diphthongs aɪ and aʊ, e ...) is dropped. Only analysis_vowel is analysed.
 vowel_key <- c("ɑ" = "a", "a" = "a", "æ" = "a", "i" = "i", "ɪ" = "i", "u" = "u", "ʊ" = "u")
 
 # the -ized pairs and the other targets
@@ -828,21 +839,33 @@ ized_targets <- list(
   d_ized = c("d", "dˤ"),
   s_ized = c("s", "sˤ")
 )
-other_targets <- c("ħ", "ʕ", "h", "ʔ", "w", "j")        # the first is the reference level for the Segment coefficients in summary()
-ized_vowels <- "a"                                       # the -ized models use only the vowel a
+other_targets <- c("ħ", "ʕ", "h", "ʔ", "w", "j")        # as labelled in the data; the models use Consonant, which merges w and j into j/w (as for the consonants)
+# the levels of Consonant in the other-target models of a feature, the reference level first: the labels left after drop_consonants, with w and j
+# merged into j/w, and j/w as the reference (as in section 3); without j/w the reference is the first level in the alphabet (h)
+other_levels_for <- function(feature) {
+  labels <- setdiff(other_targets, drop_consonants[[feature]])
+  f <- factor(if_else(labels %in% c("j", "w"), "j/w", labels))
+  if ("j/w" %in% levels(f)) f <- relevel(f, ref = "j/w")
+  levels(f)
+}
+# The vowel of every vowel analysis (-ized and other targets): models and plots use only this vowel. Any other vowel is filtered out when the
+# vowel data are loaded (load_vowel_data), so the models have no vowel term. One vowel only.
+analysis_vowel <- "a"
 
 # the right-hand side of the models (the preceding and the following vowels are always fit in separate models)
 random_terms <- "(1|participant) + (1|phrase) + (1|carrierphrase)"
 ized_rhs  <- paste("Segment", random_terms, sep = " + ")
-other_rhs <- paste("Segment", "interval", random_terms, sep = " + ")                 # interval = the vowel a / i / u
+other_rhs <- consonant_rhs                                        # the other targets are the consonants of section 3: the same model (Consonant = Segment with w and j merged)
 
 # colours of the -ized categories
 segment_colors <- c("t" = "#fdb462", "tˤ" = "#d95f02",
                     "d" = "#bebada", "dˤ" = "#7570b3",
                     "s" = "#8dd3c7", "sˤ" = "#1b9e77")
-# y-axis labels and titles, by feature
-y_labels <- c(f0 = "F0 (Hz)", CPP = "CPP (log)", soe = "SoE (log)",
-              F1 = "Normalized F1", F2 = "Normalized F2", H1res = "Residual H1*")
+# What the vowel plots show: the column the models are fit to (model_specs$response, the z-scored values; F1 and F2 are normalized already)
+# with the axis labels of the consonant plots (plot_specs, section 5).
+plot_columns <- setNames(model_specs$response, model_specs$name)    # e.g. CPP = "CPP_mean_log_z"
+y_labels     <- setNames(plot_specs$y_label, plot_specs$name)       # e.g. CPP = "Normalized CPP"
+# titles by feature
 feature_titles <- c(f0 = "f0", CPP = "Cepstral Peak Prominence", soe = "Strength of Excitation",
                     F1 = "F1", F2 = "F2", H1res = "Residual H1*")
 panel_titles <- sapply(ized_targets, function(x) paste(paste0("/", x, "/"), collapse = " vs. "))     # "/t/ vs. /tˤ/", "/d/ vs. /dˤ/", "/s/ vs. /sˤ/"
@@ -856,14 +879,11 @@ other_plot_style <- "half_violin"                          # "half_violin" = hal
 # "box" = box-and-whisker plot with the individual values
 other_plot_flip  <- TRUE                                   # TRUE = categories run up the vertical axis (flipped, as the consonant plots in section 5);
 # FALSE = categories along the bottom. Only used when other_plot_style is "half_violin"
-other_plot_vowels <- "a"                                   # the vowels shown; c("a", "i", "u") includes all three
-other_plot_order  <- c("h", "j", "w", "ʕ", "ħ", "ʔ")       # the consonants on the x axis, left to right
-other_colors <- c("h" = "#1b9e77", "j" = "#d95f02", "w" = "#e6ab02",
-                  "ʕ" = "#7570b3", "ħ" = "#e7298a", "ʔ" = "#66a61e")      # colours of the six consonants
+# (the consonants of the other-target plots, their order and their colours are those of the consonant plots: interval_orders, interval_colors)
 
 # the order of the segments of the vowel groups; a pair is always written "earlier - later" in this order
 segment_orders <- list(
-  other_vowel = other_plot_order,                                               # the consonant order of the plots above
+  other_vowel = interval_orders$CPP,                                            # the consonant order of the plots: h j/w ʕ ħ ʔ
   ized_vowel  = unlist(ized_targets, use.names = FALSE)                         # t tˤ d dˤ s sˤ: each plain segment next to its pharyngealized partner
 )
 
@@ -875,7 +895,7 @@ distribution_layers <- if (other_plot_style == "half_violin") {
   list(geom_boxplot(width = 0.55, outlier.shape = NA, alpha = 0.85),
        geom_jitter(width = 0.15, size = 1, alpha = 0.3))
 }
-vowel_note <- paste0(if (length(other_plot_vowels) == 1) "Vowel: " else "Vowels: ", paste0("/", other_plot_vowels, "/", collapse = ", "))
+vowel_note <- paste0("Vowel: /", analysis_vowel, "/")
 flip_plot <- other_plot_style == "half_violin" && other_plot_flip
 
 ## ---- 8b. Summary table of the models (a plain list of the models that are run) ----------------------------------------
@@ -885,7 +905,7 @@ flip_plot <- other_plot_style == "half_violin" && other_plot_flip
 # the data each consonant model was fit on, so the table follows the models if they change. The models are the same for the full vowels and
 # the vowel thirds. The wording of the caption is in section 1b (summary_caption).
 model_summary_widths <- c("8.2cm", "4.2cm", "2.6cm")       # widths of the Model, Segments and Vowel Position columns (the text wraps inside them)
-formula_names <- c("\\binterval_jw\\b" = "Segment", "\\binterval\\b" = "Vowel", "\\bparticipant\\b" = "Participant",
+formula_names <- c("\\bConsonant\\b" = "Segment", "\\binterval\\b" = "Vowel", "\\bparticipant\\b" = "Participant",
                    "\\bphrase\\b" = "Word", "\\bcarrierphrase\\b" = "Carrier phrase")        # name in the code = name in the table
 formula_text <- function(rhs) {
   rhs <- str_replace_all(rhs, formula_names)
@@ -911,9 +931,19 @@ consonant_rows <- tibble(feature = summary_features,
 
 # the preceding and the following vowels each get their own model (no position factor, no interaction)
 vowel_position_text <- sets_text(str_to_title(unname(vowel_positions)))        # "Preceding, Following"
+# the segments of the other-target vowel models (the same as the consonants: other_levels_for); features with the same segments share a row
+other_vowel_rows <- tibble(feature = summary_features,
+                           segments = map_chr(table_outcomes, ~ sets_text(intersect(c("ħ", "ʕ", "h", "ʔ", "j/w"), other_levels_for(.x))))) %>%
+  group_by(segments) %>%
+  summarise(feature = sets_text(feature), .groups = "drop") %>%
+  arrange(desc(str_detect(feature, "F1"))) %>%
+  transmute(Group = "Vowels Adjacent to Pharyngeal, Laryngeal, and Approximant Groups",
+            Model = formula_text(other_rhs),
+            Segments = if_else(feature == sets_text(summary_features), segments, paste0(segments, " (", feature, " only)")),
+            Position = vowel_position_text)
+
 vowel_rows <- bind_rows(
-  tibble(Group = "Vowels Adjacent to Pharyngeal, Laryngeal, and Approximant Groups",
-         Model = formula_text(other_rhs), Segments = sets_text(other_targets), Position = vowel_position_text),
+  other_vowel_rows,
   map_dfr(names(ized_targets), function(set_name) {
     tibble(Group = "Vowels Adjacent to Plain and Pharyngealized Groups",
            Model = formula_text(ized_rhs), Segments = sets_text(ized_targets[[set_name]]), Position = vowel_position_text)
@@ -936,7 +966,7 @@ cat(model_summary_latex, file = file.path(table_dir, "model_summary_table.tex"))
 
 ## ---- 9. Vowel functions --------------------------------------------------------------------------------------------
 ## data -----------------------------------------------------------------------------------------------------------------
-# loads one vowel file, prepares it like the consonants, and reduces the vowel labels to a / i / u
+# loads one vowel file, prepares it like the consonants, reduces the vowel labels to a / i / u and keeps only analysis_vowel
 load_vowel_data <- function(version) {
   d <- prepare_units(read.csv(file.path(data_dir, vowel_files[[version]])), paste("vowel", version))      # interval = the vowel, Segment = the target next to it
   vowel_category <- unname(vowel_key[str_remove_all(d$interval, "[ːˑ:]")])        # NA = not in the key
@@ -950,7 +980,10 @@ load_vowel_data <- function(version) {
     filter(!is.na(interval))
   cat("\n--- Vowel tokens kept, by original label ---\n")
   print(d %>% as_tibble() %>% count(interval, interval_detail), n = Inf)
-  d
+  
+  cat("\n--- Vowels left out of the analyses (only /", analysis_vowel, "/ is analysed) ---\n", sep = "")
+  print(d %>% as_tibble() %>% filter(interval != analysis_vowel) %>% count(interval, interval_detail), n = Inf)
+  d %>% filter(interval == analysis_vowel) %>% mutate(interval = droplevels(interval))
 }
 
 # the data sets of the models: for each position (prec, fol) three -ized sets (t_ized_prec, ..., s_ized_fol) and one other-target set
@@ -961,35 +994,41 @@ build_vowel_sets <- function(vowel_data) {
   for (pos in names(position_codes)) {
     for (set_name in names(ized_targets)) {
       ized[[paste0(set_name, "_", pos)]] <- vowel_data %>%
-        filter(interval %in% ized_vowels, Segment %in% ized_targets[[set_name]], vowel_position == position_codes[[pos]])
+        filter(Segment %in% ized_targets[[set_name]], vowel_position == position_codes[[pos]])
     }
     other[[paste0("other_", pos)]] <- vowel_data %>%
       filter(Segment %in% other_targets, vowel_position == position_codes[[pos]]) %>%
-      mutate(Segment = factor(Segment, levels = other_targets))
+      mutate(Segment = factor(Segment, levels = other_targets),                                              # as labelled (used to leave w and j out)
+             Consonant = relevel(factor(if_else(Segment %in% c("j", "w"), "j/w", as.character(Segment))), ref = "j/w"))     # as for the consonants
   }
   list(ized = ized, other = other)
 }
 
 ## models ---------------------------------------------------------------------------------------------------------------
-# one model per feature for one data set; a model that fails is recorded as $error and the loop carries on.
+# one model per feature for one data set; a model that fails is recorded as $error and the loop carries on. drop_segments = the segments a
+# feature leaves out (a list by feature, like drop_consonants: F1 and F2 leave out w and j).
 # $pairs = the comparisons sorted by p; $pairs_emm = the same in the order emmeans lists them (the tables use this one)
-fit_feature_models <- function(data, rhs, with_anova = FALSE) {
+fit_feature_models <- function(data, rhs, with_anova = FALSE, drop_segments = list(), term = "Segment") {      # term = the factor compared
   out <- list()
   for (i in seq_len(nrow(model_specs))) {
     spec <- model_specs[i, ]
-    dat <- data %>% filter(is.na(.data[[spec$flag]]) | .data[[spec$flag]] != "outlier")
+    dat <- data %>%                                                   # flagged outliers, rows with no value and the segments this feature leaves out are removed
+      filter(is.na(.data[[spec$flag]]) | .data[[spec$flag]] != "outlier",
+             !is.na(.data[[spec$response]]),
+             !Segment %in% drop_segments[[spec$name]]) %>%
+      droplevels()                                                    # a segment with no values drops out of the model and the comparisons
     out[[spec$name]] <- tryCatch({
       f    <- as.formula(paste(spec$response, "~", rhs), env = globalenv())      # no link to this function's memory
       mod  <- eval(bquote(lmer(.(f), data = dat)))
-      emms <- emmeans(mod, ~ Segment, lmer.df = "satterthwaite", data = dat)
+      emms <- emmeans(mod, as.formula(paste("~", term)), lmer.df = "satterthwaite", data = dat)
       pairs_emm <- as.data.frame(pairs(emms))
       res <- list(model = mod,
                   summary = summary(mod, correlation = FALSE),                  # no correlation block: printing it warns about non-ASCII Segment labels
                   emmeans = emms,
                   pairs = arrange(pairs_emm, p.value),
                   pairs_emm = pairs_emm,
-                  n_obs = nrow(dat), data = dat)
-      if (with_anova) res$anova <- anova(mod)                                   # Type III F-tests: the overall tests of Segment and interval
+                  n_obs = nrow(dat), segments = levels(dat[[term]]), data = dat)      # segments = the levels in the model, reference first
+      if (with_anova) res$anova <- anova(mod)                                   # Type III F-tests: the overall test of Segment
       res
     }, error = function(e) list(error = conditionMessage(e), n_obs = nrow(dat), data = dat))     # data kept so a failure can be inspected
   }
@@ -997,7 +1036,7 @@ fit_feature_models <- function(data, rhs, with_anova = FALSE) {
 }
 
 fit_ized_models  <- function(sets) map(sets, ~ fit_feature_models(.x, ized_rhs))
-fit_other_models <- function(sets) map(sets, ~ fit_feature_models(.x, other_rhs, with_anova = TRUE))
+fit_other_models <- function(sets) map(sets, ~ fit_feature_models(.x, other_rhs, with_anova = TRUE, drop_segments = drop_consonants, term = "Consonant"))     # F1 and F2: no w, j
 
 # the comparisons of every model in one table, and the same tidied for reading (Tukey-adjusted within each model, not across models)
 all_pairs_of <- function(results) map_dfr(results, function(s) map_dfr(s, ~ .x$pairs, .id = "model"), .id = "set")
@@ -1021,7 +1060,7 @@ failed_models_of <- function(results) {
   }, .id = "set")
 }
 
-# the overall tests of every other-target model: one row per data set x feature x term (Segment, interval)
+# the overall tests of every other-target model: one row per data set x feature (the term Segment)
 other_effects_of <- function(results) {
   map_dfr(results, function(s) {
     map_dfr(s, function(m) {
@@ -1080,10 +1119,11 @@ collect_vowel_terms <- function(ized_results, other_results) {
 }
 
 ## figures: -ized -------------------------------------------------------------------------------------------------------
+# (the plotted values are the column each model was fit to, from the data it used)
 # the values behind the -ized figures of one feature and one position (prec / fol / all): the token values of each model, the participant
 # means (one per participant and Segment), and the p-value of each panel = each model. A model that failed has no panel.
 ized_figure_data <- function(ized_results, feature, pos) {
-  response <- model_specs$response[model_specs$name == feature]
+  response <- plot_columns[[feature]]                                                # the z-scored column (see plot_columns, section 8)
   tokens <- list(); means <- list(); ps <- list()
   for (set_name in names(ized_targets)) {
     key <- paste0(set_name, "_", pos)
@@ -1223,16 +1263,16 @@ check_ized_panels <- function(audit, ized_results) {
 }
 
 ## figures: other targets -------------------------------------------------------------------------------------------------
-# one distribution plot per feature and position, from the data each model used (outliers removed), kept to the vowels in other_plot_vowels
+# one distribution plot per feature and position, from the data each model used (outliers removed; vowel /a/ only; F1 and F2 without w and j),
+# showing the z-scored column as the consonant plots do
 plot_other_distribution <- function(other_results, feature, pos, subtitle) {
-  response <- model_specs$response[model_specs$name == feature]
+  response <- plot_columns[[feature]]                                                # the z-scored column (see plot_columns, section 8)
   plot_df <- other_results[[paste0("other_", pos)]][[feature]]$data %>%
-    filter(interval %in% other_plot_vowels) %>%
-    transmute(Segment = factor(Segment, levels = other_plot_order), value = .data[[response]])
+    transmute(Segment = factor(Consonant, levels = interval_orders[[feature]]), value = .data[[response]])
   
   ggplot(plot_df, aes(x = Segment, y = value, fill = Segment)) +
     distribution_layers +
-    scale_fill_manual(values = other_colors, guide = "none") +
+    scale_fill_manual(values = interval_colors, guide = "none") +
     scale_x_discrete(labels = function(x) paste0("/", x, "/")) +
     scale_y_continuous(expand = expansion(mult = c(0.03, 0.05))) +
     {if (flip_plot) coord_flip(clip = "off")} +                  # first category at the bottom, as in the consonant plots
@@ -1292,17 +1332,15 @@ for (version in run_vowel_versions) {
   run$data_check <- map_dfr(c(sets$ized, sets$other), function(d) {            # what each data set holds (a Segment or vowel with no tokens drops out of its model)
     tibble(rows = nrow(d),
            tokens_per_segment = paste0(names(table(d$Segment)), " ", as.integer(table(d$Segment)), collapse = " | "),
-           tokens_per_vowel = paste0(names(table(d$interval)), " ", as.integer(table(d$interval)), collapse = " | "),
            participants = n_distinct(d$participant), phrases = n_distinct(d$phrase))
   }, .id = "set")
   print(run$data_check, n = Inf)
   
-  # tokens in each box of the other-target plots, before outliers are removed (a row per position)
+  # tokens in each box of the other-target plots, before outliers are removed (a row per position; w and j merged into j/w; F1 and F2 then leave them out)
   print(bind_rows(sets$other, .id = "set") %>%
-          filter(interval %in% other_plot_vowels) %>%
-          count(set, Segment) %>%
-          pivot_wider(names_from = Segment, values_from = n) %>%
-          select(set, any_of(other_plot_order)) %>%
+          count(set, Consonant) %>%
+          pivot_wider(names_from = Consonant, values_from = n) %>%
+          select(set, any_of(interval_orders$CPP)) %>%
           arrange(match(set, paste0("other_", names(position_codes)))))
   
   # models
