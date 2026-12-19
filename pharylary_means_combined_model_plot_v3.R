@@ -148,7 +148,7 @@ model_specs <- tribble(
   "F2",    "F2n_mean",       "formant_outlier",
   "H1res", "H1res_mean_z",   "H1res_mean_z_outlier"
 )
-outcome_labels <- c(f0 = "F0", CPP = "CPP", soe = "SoE", F1 = "F1", F2 = "F2", H1res = "Residual H1*")
+outcome_labels <- c(f0 = "f0", CPP = "CPP", soe = "SoE", F1 = "F1", F2 = "F2", H1res = "Residual H1*")
 
 # the vowel data files (one per vowel version), the versions to run, and the ending each version adds to its output file names
 vowel_files <- c(full   = "pharylary_vowel_context_subset_mean.csv",              # mean of the whole preceding / following vowel
@@ -207,9 +207,9 @@ table_notes <- c(
 ## notes under the model-output tables (one per unit). {reference} is filled in by the script with the reference levels (what the intercept
 ## stands for), e.g. "Segment: j/w", so it always matches the models.
 model_notes <- c(
-  consonant   = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature.",
-  other_vowel = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature and vowel position (vowel /a/). w and j are merged into j/w, except for F1 and F2, which leave them out.",
-  ized_vowel  = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom. The intercept is the estimate at the reference level of each factor ({reference}). Random effects are given as variances. One model per feature, vowel position and pair (vowel /a/)."
+  consonant   = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom.",
+  other_vowel = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom.",
+  ized_vowel  = "Estimates are the coefficients of the model, with Satterthwaite degrees of freedom."
 )
 
 ## ---- 2. Load and prepare the data: the same steps for every dataset ----------------------------------------
